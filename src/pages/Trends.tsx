@@ -94,7 +94,7 @@ const Trends = () => {
       .map(([topic, yearData]) => ({
         topic,
         total: Object.values(yearData).reduce((sum: number, val) => sum + (val as number), 0),
-        recent: (yearData["2023"] || 0) + (yearData["2024"] || 0) + (yearData["2025"] || 0),
+        recent: (yearData["2024"] || 0) + (yearData["2025"] || 0) + (yearData["2026"] || 0),
       }))
       .sort((a, b) => b.total - a.total)
       .slice(0, 10);
@@ -124,7 +124,7 @@ const Trends = () => {
           Trend Analysis
         </h1>
         <p className="text-muted-foreground text-sm mt-1">
-          15-year topic frequency analysis (2011-2025)
+          16-year topic frequency analysis (2011–2026 • 26 Papers)
         </p>
       </div>
 
@@ -304,7 +304,7 @@ const Trends = () => {
       <Card>
         <CardHeader>
           <CardTitle className="text-lg">
-            Recent High-Frequency Topics (2023-2025)
+            Recent High-Frequency Topics (2024–2026)
           </CardTitle>
         </CardHeader>
         <CardContent>

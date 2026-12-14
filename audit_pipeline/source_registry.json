@@ -1,0 +1,31 @@
+{
+  "GATE_CS_2011": {
+    "official_paper_url": "https://gate.iitk.ac.in/GATE2023/doc/papers/2011/cs_2011.pdf",
+    "current_official_archive_url": "https://drive.google.com/file/d/1yFOH0e4FcktR51SABADrSTPEY4odm2AF/view",
+    "archive_member": "CS/CS2011.pdf"
+  },
+  "GATE_CS1_2026": {
+    "official_paper_url": "https://gate2026.iitg.ac.in/doc/download/2026/QPs/CS1.pdf"
+  },
+  "GATE_CS2_2026": {
+    "official_paper_url": "https://gate2026.iitg.ac.in/doc/download/2026/QPs/CS2.pdf"
+  },
+  "GATE_CS_2025_1": {
+    "official_paper_url": "https://gate2026.iitg.ac.in/doc/download/2025/CS12025.pdf"
+  },
+  "GATE_CS_2025_2": {
+    "official_paper_url": "https://gate2026.iitg.ac.in/doc/download/2025/CS22025.pdf"
+  },
+  "GATE_CS_2024_1": {
+    "official_paper_url": "https://gate2026.iitg.ac.in/doc/download/2024/CS124S5.pdf"
+  },
+  "GATE_CS_2024_2": {
+    "official_paper_url": "https://gate2026.iitg.ac.in/doc/download/2024/CS224S6.pdf"
+  },
+  "GATE_CS_2023": {
+    "official_paper_url": "https://gate2026.iitg.ac.in/doc/download/2023/cs_2023.pdf"
+  },
+  "GATE_CS_2022_1": {
+    "official_paper_url": "https://gate2026.iitg.ac.in/doc/download/2022/cs_2022.pdf"
+  }
+}

@@ -210,7 +210,35 @@ export const useQuestionSession = (options: UseQuestionsOptions = {}): UseQuesti
     
     if (!question || !selectedAnswer) return null;
     
-    const isCorrect = selectedAnswer === question.answer;
+    let isCorrect = selectedAnswer.trim() === question.answer.trim();
+    if (!isCorrect && question.question_type === 'MSQ' && question.choices) {
+      // Compare selected labels "(A); (C)" against question.answer tokens (choice texts or labels)
+      const norm = (s: string) => s.replace(/^\([A-D]\)\s*/i, '').trim().toLowerCase();
+      const selectedLabels = selectedAnswer.split(';').map(s => s.trim()).filter(Boolean);
+      const selectedTexts = new Set(
+        selectedLabels.map(lbl => {
+          const m = lbl.match(/^\(?([A-D])\)?$/i);
+          if (m && question.choices) {
+            const idx = m[1].toUpperCase().charCodeAt(0) - 65;
+            if (question.choices[idx]) return norm(question.choices[idx]);
+          }
+          return norm(lbl);
+        })
+      );
+      const expectedTokens = new Set(
+        question.answer.split(';').map(s => norm(s)).filter(Boolean)
+      );
+      isCorrect =
+        selectedTexts.size > 0 &&
+        selectedTexts.size === expectedTokens.size &&
+        [...expectedTokens].every(t => selectedTexts.has(t));
+    } else if (!isCorrect && question.question_type === 'NAT') {
+      const selNum = parseFloat(selectedAnswer.trim());
+      const ansNum = parseFloat(question.answer.trim());
+      if (!Number.isNaN(selNum) && !Number.isNaN(ansNum)) {
+        isCorrect = Math.abs(selNum - ansNum) <= 0.01;
+      }
+    }
     
     setSessionState(prev => {
       const newAnswered = new Set(prev.answered).add(questionId);

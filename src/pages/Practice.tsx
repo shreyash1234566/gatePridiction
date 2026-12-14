@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { useSearchParams } from "react-router-dom";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -25,12 +25,24 @@ import { BookOpen, Filter, RotateCcw, Trophy, CheckCircle, BarChart2 } from "luc
 const Practice = () => {
   const [searchParams, setSearchParams] = useSearchParams();
   const initialSubject = searchParams.get("subject") || undefined;
-  
+  const initialTopic = searchParams.get("topic") || undefined;
+  const initialMicroTopic = searchParams.get("microTopic") || undefined;
+
   const [selectedSubject, setSelectedSubject] = useState<string | undefined>(initialSubject);
-  const [selectedTopic, setSelectedTopic] = useState<string | undefined>();
-  const [selectedMicroTopic, setSelectedMicroTopic] = useState<string | undefined>();
+  const [selectedTopic, setSelectedTopic] = useState<string | undefined>(initialTopic);
+  const [selectedMicroTopic, setSelectedMicroTopic] = useState<string | undefined>(initialMicroTopic);
   const [selectedYear, setSelectedYear] = useState<number | undefined>();
-  
+
+  // Sync deep-linked query parameters when navigating from Roadmap / MicroTopics / Predictions
+  useEffect(() => {
+    const pSubj = searchParams.get("subject") || undefined;
+    const pTopic = searchParams.get("topic") || undefined;
+    const pMt = searchParams.get("microTopic") || undefined;
+    setSelectedSubject(pSubj);
+    setSelectedTopic(pTopic);
+    setSelectedMicroTopic(pMt);
+  }, [searchParams]);
+
   const subjects = getAllSubjects();
   const years = getYearsCovered();
   
@@ -43,26 +55,34 @@ const Practice = () => {
   
   const { recordAttempt } = useProgress();
 
+  const updateUrlParams = (subj?: string, top?: string, mt?: string) => {
+    const next: Record<string, string> = {};
+    if (subj) next.subject = subj;
+    if (subj && top) next.topic = top;
+    if (subj && top && mt) next.microTopic = mt;
+    setSearchParams(next);
+  };
+
   // Handle filter changes
   const handleSubjectChange = (value: string) => {
     const newSubject = value === "all" ? undefined : value;
     setSelectedSubject(newSubject);
     setSelectedTopic(undefined);
     setSelectedMicroTopic(undefined);
-    if (newSubject) {
-      setSearchParams({ subject: newSubject });
-    } else {
-      setSearchParams({});
-    }
+    updateUrlParams(newSubject, undefined, undefined);
   };
 
   const handleTopicChange = (value: string) => {
-    setSelectedTopic(value === "all" ? undefined : value);
+    const newTopic = value === "all" ? undefined : value;
+    setSelectedTopic(newTopic);
     setSelectedMicroTopic(undefined);
+    updateUrlParams(selectedSubject, newTopic, undefined);
   };
 
   const handleMicroTopicChange = (value: string) => {
-    setSelectedMicroTopic(value === "all" ? undefined : value);
+    const newMt = value === "all" ? undefined : value;
+    setSelectedMicroTopic(newMt);
+    updateUrlParams(selectedSubject, selectedTopic, newMt);
   };
 
   const handleYearChange = (value: string) => {

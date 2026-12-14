@@ -1,0 +1,13 @@
+{
+  "source_url": "https://media.geeksforgeeks.org/wp-content/cdn-uploads/20211005205238/2016CS-1_AnsKey.pdf",
+  "source_status": "Mirror of the published answer-key table; verify against exam-authority copy before final acceptance",
+  "ga": ["D", "A", "A", "C", "D", "B", "D", "D", "B", "B"],
+  "cs": [
+    "11", "B", "1", "0.5", "15", "A", "-11", "3:4", "31", "A",
+    "6", "D", "D", "A", "2016", "D", "C", "B", "10", "A",
+    "B", "D", "B", "C", "C", "10", "197.9:198.1", "2", "0.33:0.34", "D",
+    "456", "33:34", "B", "D", "A", "D", "B", "12", "7", "B",
+    "256", "D", "D", "C", "9", "C", "384", "346", "1", "A",
+    "A", "B", "13", "1.1", "2500"
+  ]
+}

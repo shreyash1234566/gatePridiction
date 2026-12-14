@@ -1,0 +1,32 @@
+{
+  "reviewers": [
+    {
+      "slot": "independent_openai",
+      "provider": "openai",
+      "model": "gpt-6-astra",
+      "effort": "high",
+      "key_env": "OPENAI_API_KEY"
+    },
+    {
+      "slot": "independent_deepseek",
+      "provider": "deepseek",
+      "model": "deepseek-v4-pro",
+      "vision_model": "deepseek-flash",
+      "key_env": "DEEPSEEK_API_KEY"
+    },
+    {
+      "slot": "verification_openai",
+      "provider": "openai",
+      "model": "gpt-6-sol",
+      "effort": "high",
+      "key_env": "OPENAI_API_KEY"
+    },
+    {
+      "slot": "escalation_deepseek",
+      "provider": "deepseek",
+      "model": "deepseek-flash",
+      "vision_model": "deepseek-flash",
+      "key_env": "DEEPSEEK_API_KEY"
+    }
+  ]
+}

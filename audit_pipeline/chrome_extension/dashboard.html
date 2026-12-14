@@ -1,0 +1,8 @@
+<!doctype html><html><head><meta charset="utf-8"><title>GATE Audit Dashboard</title>
+<style>body{font:15px system-ui;max-width:800px;margin:35px auto;padding:0 20px;color:#17212b}h1{font-size:25px}button{padding:10px 16px;margin:5px 7px 5px 0;border:0;border-radius:7px;background:#1a69c7;color:white;cursor:pointer}button:disabled{opacity:.45}input{padding:9px;width:420px;max-width:90%}pre{white-space:pre-wrap;word-break:break-word;background:#f2f5f8;padding:16px;border-radius:8px}.warn{color:#a12424}</style></head><body>
+<h1>GATE syllabus audit</h1><p>Fresh automation tabs in your existing signed-in Chrome profile. Each reply is saved and validated before the next job. On failure, the tab stays open and the audit stops.</p>
+<p><label>Local bridge token <input id="token" type="password" autocomplete="off"></label> <button id="connect">Connect</button></p>
+<p><button id="pilot" disabled>Run 3-job pilot</button><button id="taxonomy" disabled>Continue syllabus audit</button><button id="all" disabled>Continue all audit work</button><button id="stop" disabled>Stop after current reply</button></p>
+<p class="warn">The full question run is blocked until the historical label gap and source checks are resolved.</p>
+<p class="warn">Do not run the old separate-profile worker at the same time. An interrupted job is never silently replayed.</p>
+<pre id="log">Bridge not connected.</pre><script src="dashboard.js"></script></body></html>

@@ -70,12 +70,20 @@ export const QuestionCard = ({
     <div className="w-full max-w-reading mx-auto animate-fade-in">
       {/* Question header with metadata */}
       <div className="flex items-center justify-between mb-6">
-        <div className="flex items-center gap-3 flex-wrap">
+        <div className="flex items-center gap-2 flex-wrap">
           <Badge variant="secondary" className="text-xs">
             {question.subject}
           </Badge>
           <Badge variant="outline" className="text-xs">
             {question.topic}
+          </Badge>
+          {question.micro_topic && (
+            <Badge variant="outline" className="text-xs bg-indigo-50 text-indigo-800 border-indigo-200">
+              {question.micro_topic}
+            </Badge>
+          )}
+          <Badge variant="outline" className="text-xs font-mono">
+            {question.question_type} • {question.marks}M
           </Badge>
           <Badge variant="outline" className="text-xs">
             GATE {question.year}
@@ -121,14 +129,15 @@ export const QuestionCard = ({
           <p className="whitespace-pre-wrap">{question.question_text}</p>
         </div>
 
-        {/* Options */}
-        {question.question_type === 'MCQ' && question.choices && (
+        {/* Options (MCQ & MSQ) */}
+        {(question.question_type === 'MCQ' || question.question_type === 'MSQ') && question.choices && question.choices.length > 0 && (
           <OptionList
             choices={question.choices}
             selectedAnswer={selectedAnswer}
             correctAnswer={isAnswered ? question.answer : null}
             isAnswered={isAnswered}
             onSelect={onSelectAnswer}
+            isMultiSelect={question.question_type === 'MSQ'}
           />
         )}
 

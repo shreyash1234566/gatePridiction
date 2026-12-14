@@ -1,764 +1,824 @@
-import React, { useState, useEffect } from "react";
-import { Map, Clock, CalendarDays, TrendingUp, AlertTriangle, Target, BookOpen, RefreshCw, CheckCircle2, Brain, Zap, CheckCircle } from "lucide-react";
+import React, { useState, useEffect, useMemo } from "react";
+import { Link } from "react-router-dom";
+import {
+  Map as MapIcon,
+  Clock,
+  CalendarDays,
+  TrendingUp,
+  Target,
+  BookOpen,
+  CheckCircle2,
+  Brain,
+  Zap,
+  Search,
+  Filter,
+  ChevronLeft,
+  ChevronRight,
+  RotateCcw,
+  Flame,
+  Award,
+  ArrowRight,
+  Shield,
+} from "lucide-react";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Slider } from "@/components/ui/slider";
 import { Checkbox } from "@/components/ui/checkbox";
+import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Progress } from "@/components/ui/progress";
 import { Button } from "@/components/ui/button";
 import { Switch } from "@/components/ui/switch";
-import { useAdaptiveSchedule } from "@/hooks/useAdaptiveSchedule";
+import {
+  GATE_DATA,
+  MicroTopicPrediction,
+  getTop200MicroTopics,
+  getSubjectSummaries,
+  getAllSubjects,
+  getQuestionsByMicroTopic,
+  getV4Validation,
+  subjectIcons,
+} from "@/data/gateData";
+import {
+  useAdaptiveSchedule,
+  getDateForStudyDay,
+  TOTAL_STUDY_DAYS,
+  ROADMAP_EXAM_DATE,
+} from "@/hooks/useAdaptiveSchedule";
+import { cn } from "@/lib/utils";
 
-// Constants — Data-driven roadmap from elite prediction outputs and trend analysis.
-// Focus: subject ROI, high-confidence micro-topics, and 620-safe / 700-push score tracks.
-const subjects = [
-  { name: 'General Aptitude', qs: 11, conf: 63.6, tier: 1, color: 'bg-emerald-500', tc: 'text-emerald-500 bg-emerald-500/10 border-emerald-500/20', time: 'Daily 15min + Phase build', topics: 'Verbal Ability (75.5% ↓), Quantitative Aptitude, Logical Reasoning · Target: 13–14/15 marks', phase: 'All phases' },
-  { name: 'Engineering Mathematics', qs: 9, conf: 66.7, tier: 1, color: 'bg-emerald-500', tc: 'text-emerald-500 bg-emerald-500/10 border-emerald-500/20', time: 'Phase 1 main focus', topics: 'Linear Algebra ↑(80.3%), Probability ↑(78%), Calculus (76.8%), Graphs (80.4%) · Target: 11–12/~15', phase: 'Mar–May' },
-  { name: 'Data Structures', qs: 7, conf: 71.5, tier: 1, color: 'bg-emerald-500', tc: 'text-emerald-500 bg-emerald-500/10 border-emerald-500/20', time: 'Phase 1–2', topics: 'BSTs (79.5%), Heaps (80.6%), Trees (78.3%), Hashing (76.4%), Linked Lists (78.6%) · Target: 7–8/~14', phase: 'May–Jul' },
-  { name: 'Operating Systems', qs: 6, conf: 67.0, tier: 2, color: 'bg-blue-500', tc: 'text-blue-500 bg-blue-500/10 border-blue-500/20', time: 'Phase 3', topics: 'CPU Sched (82.8%), Proc Sync (81.6%), Deadlock (79.4%), Mem Mgmt (76.1%) · Target: 9–10/~12', phase: 'Aug–Sep' },
-  { name: 'Computer Organization', qs: 6, conf: 65.8, tier: 2, color: 'bg-blue-500', tc: 'text-blue-500 bg-blue-500/10 border-blue-500/20', time: 'Phase 3', topics: 'Cache Memory (80.2%), Pipelining (79.5%), I/O · Predicted perfectly in 2026 · Target: 7–8/~12', phase: 'Aug–Sep' },
-  { name: 'Theory of Computation', qs: 5, conf: 63.6, tier: 3, color: 'bg-purple-500', tc: 'text-purple-500 bg-purple-500/10 border-purple-500/20', time: 'Phase 4', topics: 'Finite Automata (81.8%), Regular Languages (79.2%), CFG · Selective: skip advanced Turing', phase: 'Oct' },
-  { name: 'Computer Networks', qs: 5, conf: 62.3, tier: 3, color: 'bg-purple-500', tc: 'text-purple-500 bg-purple-500/10 border-purple-500/20', time: 'Phase 4 (selective)', topics: 'TCP/IP, Routing, Subnetting — NAT questions only (+EV, no neg marking)', phase: 'Nov' },
-  { name: 'Algorithms', qs: 4, conf: 70.2, tier: 2, color: 'bg-blue-500', tc: 'text-blue-500 bg-blue-500/10 border-blue-500/20', time: 'Phase 2', topics: 'Asymptotic (83.8% #1), MST ↑(81.1%), Sorting (75.3% ↓), Graph Algos · Target: 5–6/~7', phase: 'Jun–Jul' },
-  { name: 'Databases', qs: 4, conf: 66.6, tier: 3, color: 'bg-purple-500', tc: 'text-purple-500 bg-purple-500/10 border-purple-500/20', time: 'Phase 4', topics: 'Normalization ↑(81.7%), Concurrency (79.6%), RA (77.1%), SQL (76.7%), Indexing (77.9%)', phase: 'Oct–Nov' },
-  { name: 'Digital Logic', qs: 3, conf: 66.6, tier: 4, color: 'bg-amber-500', tc: 'text-amber-500 bg-amber-500/10 border-amber-500/20', time: 'Phase 4 light', topics: 'Boolean Algebra ↑(79.4%), K-maps, Combinational circuits · Light coverage only', phase: 'Nov' },
-  { name: 'Compiler Design', qs: 3, conf: 63.3, tier: 4, color: 'bg-amber-500', tc: 'text-amber-500 bg-amber-500/10 border-amber-500/20', time: 'Phase 4 light', topics: 'Parsing (82.2%), SDT ↑(78.1%) — focus ONLY these 2 high-conf topics', phase: 'Nov' },
-  { name: 'Programming', qs: 2, conf: 69.8, tier: 4, color: 'bg-rose-500', tc: 'text-rose-500 bg-rose-500/10 border-rose-500/20', time: 'Phase 2 light', topics: 'Recursion (76.2%) only. NAT questions only — zero neg marking. Skip MCQs.', phase: 'Jul' },
+const getMtKey = (m: MicroTopicPrediction, fallbackIdx: number): string =>
+  m.id || `${m.subject}::${m.topic}::${m.micro_topic}::${m.rank ?? fallbackIdx + 1}`;
+
+const getAssignedDayForRank = (rank: number): number => {
+  if (rank <= 40) return Math.ceil(rank / 4); // Days 1..10 (4 MTs/day)
+  return 10 + Math.ceil((rank - 40) / 5); // Days 11..42 (5 MTs/day)
+};
+
+interface PhaseInfo {
+  id: number;
+  title: string;
+  dates: string;
+  dayRange: string;
+  band: string;
+  mtRange: string;
+  pace: string;
+  marksMilestone: string;
+  color: string;
+  badgeClass: string;
+  focus: string;
+  rule: string;
+}
+
+const PHASES: PhaseInfo[] = [
+  {
+    id: 1,
+    title: "Tier 1 Core Lock",
+    dates: "Dec 14 – Dec 23, 2026",
+    dayRange: "Days 1–10",
+    band: "Ranks #1–#40",
+    mtRange: "40 Atomic MTs",
+    pace: "4 MTs / day",
+    marksMilestone: "27.08 Expected Marks (26.4% Q-Cov)",
+    color: "border-t-emerald-500",
+    badgeClass: "bg-emerald-500/15 text-emerald-700 border-emerald-500/30",
+    focus: "Highest-probability GATE CS & GA staples (Recursion, Logical Puzzles, Pipeline Speedup, Cache Sizing, Regular Expressions, Kruskal, Probability, Conflict Serializability).",
+    rule: "Solve EVERY historical PYQ for each of the #1–#40 micro-topics before moving on.",
+  },
+  {
+    id: 2,
+    title: "Tier 2 High-Yield Push",
+    dates: "Dec 24, 2026 – Jan 4, 2027",
+    dayRange: "Days 11–22",
+    band: "Ranks #41–#100",
+    mtRange: "+60 Atomic MTs (Cum 100)",
+    pace: "5 MTs / day",
+    marksMilestone: "48.86 Cumulative Marks (47.9% Q-Cov)",
+    color: "border-t-blue-500",
+    badgeClass: "bg-blue-500/15 text-blue-700 border-blue-500/30",
+    focus: "Locking the Top 100 frontier (~50 marks before GA mastery bonus). Core OS Sync, CPU Scheduling, COA Pipelining, DBMS B+ Trees & BCNF, TOC DFA/CFG, Graph Theory & Linear Algebra.",
+    rule: "Complete daily 15-min GA timed drill alongside 5 MTs/day to stabilize 13+/15 GA.",
+  },
+  {
+    id: 3,
+    title: "Tier 3 Coverage Expansion",
+    dates: "Jan 5 – Jan 14, 2027",
+    dayRange: "Days 23–32",
+    band: "Ranks #101–#150",
+    mtRange: "+50 Atomic MTs (Cum 150)",
+    pace: "5 MTs / day",
+    marksMilestone: "61.68 Cumulative Marks (60.8% Q-Cov)",
+    color: "border-t-purple-500",
+    badgeClass: "bg-purple-500/15 text-purple-700 border-purple-500/30",
+    focus: "Breaking the 60+ raw marks barrier across Compiler Parsing/SDT, CN IPv4/TCP/Sliding Window, Digital Logic K-Maps/Counters, and Matrix Algebra.",
+    rule: "Track every NAT rounding mistake & MSQ partial trap in your Mistake Log.",
+  },
+  {
+    id: 4,
+    title: "Tier 4A @200 Completion",
+    dates: "Jan 15 – Jan 24, 2027",
+    dayRange: "Days 33–42",
+    band: "Ranks #151–#200",
+    mtRange: "+50 Atomic MTs (ALL 200 DONE)",
+    pace: "5 MTs / day",
+    marksMilestone: "71.83 Expected Marks (74.0 avg on 2024–26)",
+    color: "border-t-indigo-500",
+    badgeClass: "bg-indigo-500/15 text-indigo-700 border-indigo-500/30",
+    focus: "Completing the @200 saturation frontier: 200 exact atomic MTs capturing 71.1% Q-Cov (max-Q) and 71.83 Expected Marks (94%–102.5% of the 25-paper oracle ceiling).",
+    rule: "Do NOT chase random #201–#496 long-tail topics yet — finishing #1–#200 cleanly wins first!",
+  },
+  {
+    id: 5,
+    title: "@200 Full Mocks & Weak-MT Blitz",
+    dates: "Jan 25 – Feb 1, 2027",
+    dayRange: "Days 43–50",
+    band: "Unchecked / Weak @200",
+    mtRange: "4 Full 65-Q Timed Mocks",
+    pace: "Mock + Error Audit every 2 days",
+    marksMilestone: "Target 62–72+ Mock Score",
+    color: "border-t-rose-500",
+    badgeClass: "bg-rose-500/15 text-rose-700 border-rose-500/30",
+    focus: "Alternate full 3-hour 65-Q mocks (2024–2026 sets or simulated papers) with surgical re-drills of any unchecked or missed @200 atomic MTs.",
+    rule: "Re-solve every unchecked @200 MT highlighted in your Today queue.",
+  },
+  {
+    id: 6,
+    title: "Formula Taper & Exam Execution",
+    dates: "Feb 2 – Feb 6, 2027 (Exam Feb 7)",
+    dayRange: "Days 51–55",
+    band: "Top #1–#100 Formula Recall",
+    mtRange: "20 MTs/day Rapid Formula Scan",
+    pace: "Light Recall + Rest",
+    marksMilestone: "Exam Readiness Peak",
+    color: "border-t-amber-500",
+    badgeClass: "bg-amber-500/15 text-amber-800 border-amber-500/30",
+    focus: "Zero new topics. Rapid recall of #1–#100 formulas, corner cases, IEEE 754 / Cache / Pipelining / Asymptotic tables, and 8h sleep discipline.",
+    rule: "Exam Order: GA first (20m, target 13+/15) -> NATs (0 neg marking) -> 2M MCQs -> 1M MCQs.",
+  },
 ];
 
-const months = [
-  { name: 'MAR', phase: 'P1', subj: 'Engg Math\nLinear Algebra', color: 'text-emerald-500', bg: 'bg-emerald-500/10 border-emerald-500' },
-  { name: 'APR', phase: 'P1', subj: 'Probability\nCalculus', color: 'text-emerald-500', bg: 'bg-emerald-500/5 text-emerald-500 border-emerald-500/50' },
-  { name: 'MAY', phase: 'P1', subj: 'DS Basics\nTrees + Lists', color: 'text-emerald-500', bg: 'bg-emerald-500/5 text-emerald-500 border-emerald-500/50' },
-  { name: 'JUN', phase: 'P2', subj: 'Algorithms\nMST + Sorting', color: 'text-blue-500', bg: 'bg-blue-500/10 text-blue-500 border-blue-500' },
-  { name: 'JUL', phase: 'P2', subj: 'BSTs, Heaps\nHashing', color: 'text-blue-500', bg: 'bg-blue-500/5 text-blue-500 border-blue-500/50' },
-  { name: 'AUG', phase: 'P3', subj: 'OS: Scheduling\nSync + Deadlock', color: 'text-amber-500', bg: 'bg-amber-500/10 text-amber-500 border-amber-500' },
-  { name: 'SEP', phase: 'P3', subj: 'CO: Cache\nPipelining', color: 'text-amber-500', bg: 'bg-amber-500/5 text-amber-500 border-amber-500/50' },
-  { name: 'OCT', phase: 'P4', subj: 'ToC + DBs\nNormalization', color: 'text-purple-500', bg: 'bg-purple-500/10 text-purple-500 border-purple-500' },
-  { name: 'NOV', phase: 'P4', subj: 'CD + DL\nNetworks', color: 'text-purple-500', bg: 'bg-purple-500/5 text-purple-500 border-purple-500/50' },
-  { name: 'DEC', phase: 'P5', subj: 'Full Revision\nMock Tests', color: 'text-rose-500', bg: 'bg-rose-500/10 text-rose-500 border-rose-500' },
-  { name: 'JAN', phase: 'P5', subj: 'PYQ Solve\nWeak Topics', color: 'text-rose-500', bg: 'bg-rose-500/5 text-rose-500 border-rose-500/50' },
-  { name: 'FEB', phase: 'P6', subj: '🎯 EXAM\nSprint', color: 'text-amber-400', bg: 'bg-amber-400/20 text-amber-400 border-amber-400' },
+const WEEKLY_SPRINTS = [
+  { week: "Week 1", dates: "Dec 14 – Dec 20, 2026", days: "Days 1–7", ranks: "#1 – #28", goal: "Lock 28 Tier-1 MTs (~20.1 Expected Marks) + establish daily GA habit." },
+  { week: "Week 2", dates: "Dec 21 – Dec 27, 2026", days: "Days 8–14", ranks: "#29 – #60", goal: "Finish Tier 1 (#40 = 27.08m) & surge into Tier 2 core OS/DS/Algo." },
+  { week: "Week 3", dates: "Dec 28, 2026 – Jan 3, 2027", days: "Days 15–21", ranks: "#61 – #95", goal: "Cross 45+ Expected Marks; heavy Databases, TOC, COA & GA drill." },
+  { week: "Week 4", dates: "Jan 4 – Jan 10, 2027", days: "Days 22–28", ranks: "#96 – #130", goal: "Pass @100 milestone (48.86m / 47.9% Q-Cov) & lock Discrete Math + CN." },
+  { week: "Week 5", dates: "Jan 11 – Jan 17, 2027", days: "Days 29–35", ranks: "#131 – #165", goal: "Pass @150 milestone (61.68m / 60.8% Q-Cov); Compiler Design & Digital Logic." },
+  { week: "Week 6", dates: "Jan 18 – Jan 24, 2027", days: "Days 36–42", ranks: "#166 – #200", goal: "COMPLETE ALL @200 (71.83 Expected Marks / 74.0 avg on 2024–26)!" },
+  { week: "Week 7", dates: "Jan 25 – Jan 31, 2027", days: "Days 43–49", ranks: "Mocks 1–4 + Weak @200", goal: "Full-length timed 65-Q papers & unchecked @200 MT remediation." },
+  { week: "Week 8", dates: "Feb 1 – Feb 7, 2027", days: "Days 50–55 + EXAM", ranks: "Top #1–#100 Taper", goal: "Final weak-spot check, rapid formula recall #1–#100, Exam on Feb 7!" },
 ];
 
-const monthDetails = [
-  'MAR — Linear Algebra (Rising ↑ 80.3%, recent avg 2.88→4.33 Qs). Eigenvalues, rank, matrix ops, determinants. Highest-ROI single topic — could swing 6–8 marks. GA daily starts now.',
-  'APR — Probability (Rising ↑ 78%): Bayes, conditional, distributions, expectation. Calculus (76.8%): limits, differentiation, integration for CS. Graphs (80.4%): coloring, Euler, representations.',
-  'MAY — DS Foundation: Trees (78.3%), Linked Lists (78.6%), Stacks, Queues. Build structural intuition before Phase 2 advanced DS. Combined Engg Math + DS mock: target 16+/27.',
-  'JUN — Algorithms core: Asymptotic Analysis (83.8% — HIGHEST confidence in entire model). MST (Rising ↑ 81.1%, recent avg 1.77→2.33). Master Theorem, recurrences. PYQ every Friday.',
-  'JUL — Advanced DS: BSTs (79.5%), Heaps (80.6%), Hashing (76.4%). Sorting (75.3% Declining). Recursion/Programming (76.2%) — NAT only. First full-paper mock: target 35–40 marks.',
-  'AUG — OS: CPU Scheduling (82.8%), Process Sync (81.6%) — these 2 cover most OS questions. Deadlock (79.4%): detection, Banker\'s. Start CO: Cache Memory (80.2%). Target: 9–10 marks from OS.',
-  'SEP — CO: Pipelining (79.5%), I/O. OS: Memory Mgmt (76.1%): paging, segmentation, TLB. Model predicted OS & CO with ~0 error in 2026. OS+CO mock: target 17+/22.',
-  'OCT — ToC: Finite Automata (81.8%), Regular Languages (79.2%) — focus these 2, skip Turing. DB: Normalization (Rising ↑ 81.7%), Concurrency (79.6%), SQL (76.7%), RA (77.1%), Indexing (77.9%).',
-  'NOV — CD: Parsing (82.2%), SDT (Rising ↑ 78.1%) — only these 2 topics. DL: Boolean Algebra (Rising ↑ 79.4%), K-maps. CN: TCP/IP, routing selective. NAT-only strategy for CN.',
-  'DEC — Full revision: Tier 1 (Engg Math + DS) → Tier 2 (OS + CO + Algo). 3 mock tests/week × 4 weeks = 12 mocks. Error analysis every mock. Target ladder: 52→56→60 (620-safe entry).',
-  'JAN — PYQ blitz by subject (10+ years). Weak topic sprint. GA master: must score 13+/15 consistently. Rising topics polish. Full mocks averaging 60+ (620-safe) and best mocks 63+ (700-push). NAT strategy locked.',
-  '🎯 FEB EXAM MONTH. NO new topics. Formula sheets only. 1 mock/week max. Sleep 8+ hours. Strategy: GA first (13+/15) → NATs (all, +EV) → 2-mark MCQs (eliminate 2 options) → 1-mark MCQs. Execute 620-safe baseline, push to 700 only on high-confidence questions.',
+const MILESTONE_CHECKPOINTS = [
+  { id: "v4_m1", date: "Dec 14, 2026", title: "Day 1 Launch — Tier 1 Begins (#1–#4)", desc: "Start with Rank #1 Recursion, #2 Logical Puzzles, #3 Pipeline Speedup, #4 Cache Sizing.", target: "3.92 Expected Marks on Day 1" },
+  { id: "v4_m2", date: "Dec 23, 2026", title: "Phase 1 Complete — Top 40 Mastered", desc: "All #1–#40 atomic micro-topics & PYQs solved.", target: "27.08 Expected Marks (26.4% Q-Cov)" },
+  { id: "v4_m3", date: "Jan 4, 2027", title: "Phase 2 Complete — @100 Checkpoint", desc: "Top 100 atomic micro-topics mastered + GA scoring 12+/15.", target: "48.86 Expected Marks (47.9% Q-Cov)" },
+  { id: "v4_m4", date: "Jan 14, 2027", title: "Phase 3 Complete — @150 Checkpoint", desc: "150 micro-topics mastered across all 12 active subjects.", target: "61.68 Expected Marks (60.8% Q-Cov)" },
+  { id: "v4_m5", date: "Jan 24, 2027", title: "Phase 4 Complete — FULL @200 LOCKED", desc: "All 200 highest-ROI atomic micro-topics completed on schedule.", target: "71.83 Expected Marks (74.0 avg 2024–26)" },
+  { id: "v4_m6", date: "Feb 1, 2027", title: "Phase 5 Complete — Mock & Error Audit", desc: "4 full 3-hour papers complete, unchecked @200 gaps closed.", target: "62–72+ Mock Score Stability" },
+  { id: "v4_m7", date: "Feb 7, 2027", title: "GATE CS 2027 EXAM DAY", desc: "Execute GA -> NATs -> 2-Mark -> 1-Mark sequence cleanly.", target: "70+ Marks Execution" },
 ];
 
-const milestonesData = [
-  { id: 'm1', date: 'Mar 1, 2026', title: 'LAUNCH DAY — Phase 1 Begins', desc: 'Set up your study log, formula book, and error diary. First session: Linear Algebra Chapter 1.', items: ['Formula book ready','Study log created','Daily GA habit starts'], type: 'active', badge: '🚀 START', btc: 'text-emerald-500 border-emerald-500 bg-emerald-500/10' },
-  { id: 'm2', date: 'Mar 31, 2026', title: 'Linear Algebra Mastery Check', desc: 'Complete all Linear Algebra PYQs from 2010–2026. Score at least 70%. This is the highest-ROI single topic in 2027.', items: ['Eigenvalues ✓','Matrix rank ✓','Systems of eq ✓','PYQ score >70%'], badge: '📐 MATH', btc: 'text-emerald-500 border-emerald-500 bg-emerald-500/10' },
-  { id: 'm3', date: 'Apr 30, 2026', title: 'Engg Math Complete', desc: 'Probability + Calculus + Graphs done. All Engg Math PYQs solved. Target: 9+/15 on Engg Math section mocks.', items: ['Probability (Rising) done','Calculus done','Section mock: 9+/15'], badge: '✓ PHASE 1A', btc: 'text-emerald-500 border-emerald-500 bg-emerald-500/10' },
-  { id: 'm4', date: 'May 31, 2026', title: 'Data Structures Foundation Done', desc: 'DS basics complete. Move to Phase 2. Run a combined Engg Math + DS mock: target 16/27 marks.', items: ['Trees & Heaps done','Linked Lists done','Combined mock: 16+/27'], badge: '✓ PHASE 1', btc: 'text-emerald-500 border-emerald-500 bg-emerald-500/10' },
-  { id: 'm5', date: 'Jun 30, 2026', title: 'Algorithms Core Complete', desc: 'Asymptotic Analysis (83.8% conf) fully mastered. MST Rising trend prepared. All sorting algorithms with analysis.', items: ['Asymptotic Analysis mastered','MST: Kruskal + Prim','Sorting: complete'], badge: '✓ ALGO', btc: 'text-blue-500 border-blue-500 bg-blue-500/10' },
-  { id: 'm6', date: 'Jul 31, 2026', title: 'Phase 2 Complete — First Full Section Mock', desc: 'Run first full-paper mock test. Target: 35–40 marks (benchmark). Identify top 3 weak subjects. Log everything.', items: ['BSTs + Heaps + Hashing done','First full mock: 35–40 marks','Top 3 weak subjects identified'], badge: '📊 MOCK 1', btc: 'text-blue-500 border-blue-500 bg-blue-500/10' },
-  { id: 'm7', date: 'Sep 1, 2026', title: 'OS + CO Phase Complete', desc: 'OS and CO are the two subjects the model predicted perfectly in 2026. They should be locked in. Target: 17+/22 on OS+CO mock.', items: ['CPU Scheduling mastered','Cache Memory mastered','OS+CO mock: 17+/22'], badge: '✓ SYSTEMS', btc: 'text-amber-500 border-amber-500 bg-amber-500/10' },
-  { id: 'm8', date: 'Nov 30, 2026', title: 'Full Syllabus Complete — Phase 4 End', desc: 'All 12 subjects covered. Breadth phase done. Full paper mock target: 48–52 marks. Shift to revision mode now.', items: ['ToC + DBs done','CD + DL done','Full mock: 48–52 marks','GA: 12+/15 in mocks'], badge: '✓ ALL SUBJECTS', btc: 'text-purple-500 border-purple-500 bg-purple-500/10' },
-  { id: 'm9', date: 'Dec 31, 2026', title: 'Revision Phase 1 Complete', desc: 'P1 + P2 subjects fully revised. Mock test scores improving. Target: 52–56 marks on full mocks by end of December.', items: ['Engg Math revised','DS + Algo revised','Mock target: 52–56 marks'], badge: '📈 IMPROVING', btc: 'text-rose-500 border-rose-500 bg-rose-500/10' },
-  { id: 'm10', date: 'Jan 31, 2027', title: '620 SAFE LOCKED', desc: '3 full-paper mocks averaging 60+ marks. GA consistently scoring 13+/15. NAT discipline and error log locked for the final phase.', items: ['Mock avg: 60+ marks','GA: 13+/15 consistent','Error rate: falling each week','NAT strategy: locked'], badge: '✅ 620 SAFE', btc: 'text-rose-500 border-rose-500 bg-rose-500/10' },
-  { id: 'm11', date: 'Feb 2027', title: '700 PUSH WINDOW', desc: 'GA first → NAT questions → 2-mark MCQs → 1-mark MCQs. Stretch goal for top attempts: 63–68 raw marks with disciplined risk control.', items: ['GA strategy: 13+/15','NAT: attempt all','2-mark focus: OS, Algo, Math','Target raw: 63–68 (700 push)'], badge: '🎓 EXAM', btc: 'text-amber-400 border-amber-400 bg-amber-400/20' },
-];
+const getPhaseObj = (day: number): PhaseInfo => {
+  if (day <= 10) return PHASES[0];
+  if (day <= 22) return PHASES[1];
+  if (day <= 32) return PHASES[2];
+  if (day <= 42) return PHASES[3];
+  if (day <= 50) return PHASES[4];
+  return PHASES[5];
+};
 
-const days = ['MON', 'TUE', 'WED', 'THU', 'FRI'];
-
-// Weekly Timetable — Topics assigned by ML confidence ranking (Section 6) and Tier priority (Section 7)
-// Color Key: c-green=Rising/Review, c-blue=Core study, c-amber=Secondary/GA, c-red=PYQ, c-purple=Mock, c-gray=Analysis
-const ttData: Record<string, string[][][]> = {
-  // ═══════════════════════════════════════════════════════════════════════════════
-  // PHASE 1: FOUNDATION (Mar–May) — Tier 1: Engg Math (9Qs, ~15m) + DS Basics (7Qs, ~14m)
-  // Target from this phase: Engg Math 11–12 marks + DS foundation for Phase 2
-  // ═══════════════════════════════════════════════════════════════════════════════
-  "1": [
-    [['Warm-up','Linear Algebra recall','c-green','mins-green'],['Warm-up','Probability recall','c-green','mins-green'],['Warm-up','Calculus formulas','c-green','mins-green'],['Warm-up','Graph Theory recall','c-green','mins-green'],['Warm-up','Full week recall test','c-green','mins-green']],
-    [['Linear Algebra ↑(80.3%)','Eigenvalues, rank, matrix ops','c-green','mins-green'],['Probability ↑(78.0%)','Conditional, Bayes, distributions','c-green','mins-green'],['Calculus (76.8%)','Limits, derivatives, integration','c-blue','mins-blue'],['Graphs (80.4%)','Coloring, Euler, representations','c-blue','mins-blue'],['Section Mock','Engg Math timed; target 9+/15','c-purple','mins-gray']],
-    [['GA: Verbal (75.5%)','Reading comprehension, vocab','c-amber','mins-amber'],['GA: Quantitative','Arithmetic, algebra, geometry','c-amber','mins-amber'],['GA: Verbal + Quant','Mixed practice set','c-amber','mins-amber'],['GA: Logical','Arrangements, puzzles','c-amber','mins-amber'],['GA: Timed Test','Exam-condition 15min GA','c-amber','mins-amber']],
-    [['PYQ: Linear Algebra','Eigenvalue & rank problems','c-red','mins-gray'],['PYQ: Probability','Bayes & distribution Qs','c-red','mins-gray'],['PYQ: Calculus','Integration & limits Qs','c-red','mins-gray'],['PYQ: Graphs','Graph theory Qs','c-red','mins-gray'],['Plan Next Week','Linked Lists (78.6%) prep','c-gray','mins-gray']],
-    // Row 5: TOPIC BLOCK
-    [['Linked Lists (78.6%)','Singly/doubly/circular, reversal, cycle','c-blue','mins-blue'],['LA Advanced (80.3%↑)','Cayley-Hamilton, vector spaces, rank apps','c-green','mins-green'],['Probability Adv (78%↑)','Random variables, distributions, Bayes apps','c-green','mins-green'],['Trees Adv (78.3%)','Balanced trees, B-trees, tree properties','c-blue','mins-blue'],['Calculus Adv (76.8%)','Differential equations, series convergence','c-blue','mins-blue']],
-  ],
-  // ═══════════════════════════════════════════════════════════════════════════════
-  // PHASE 2: ALGORITHMS & ADV DS (Jun–Jul) — Tier 1+2: Algo (4Qs, ~7m) + DS Advanced + Programming
-  // ═══════════════════════════════════════════════════════════════════════════════
-  "2": [
-    [['Warm-up','Asymptotic notation','c-green','mins-green'],['Warm-up','MST properties recall','c-green','mins-green'],['Warm-up','BST operations','c-green','mins-green'],['Warm-up','Heap properties','c-green','mins-green'],['Warm-up','DS+Algo full recall','c-green','mins-green']],
-    [['Asymptotic (83.8% #1)','Big-O, Θ, Master Thm, recurrences','c-blue','mins-blue'],['MST (Rising ↑ 81.1%)','Kruskal, Prim, cut property','c-green','mins-green'],['BSTs (79.5%)','Insert, delete, AVL balancing','c-blue','mins-blue'],['Heaps (80.6%)','Heapify, priority queue, heap sort','c-blue','mins-blue'],['Algo+DS Mock','Timed section; target 12–14 marks','c-purple','mins-gray']],
-    [['GA Practice','Daily verbal + quant','c-amber','mins-amber'],['GA Practice','Daily verbal + quant','c-amber','mins-amber'],['GA Practice','Daily verbal + quant','c-amber','mins-amber'],['GA Practice','Daily verbal + quant','c-amber','mins-amber'],['GA: Timed Test','Exam-condition GA','c-amber','mins-amber']],
-    [['PYQ: Asymptotic','Recurrence & Big-O Qs','c-red','mins-gray'],['PYQ: MST','Kruskal/Prim 2-mark Qs','c-red','mins-gray'],['PYQ: BST','Tree operation Qs','c-red','mins-gray'],['PYQ: Heaps','Heap build & sort Qs','c-red','mins-gray'],['Plan Next Week','Track DS completion','c-gray','mins-gray']],
-    // Row 5: TOPIC BLOCK 
-    [['Recursion (76.2%)','Tail recursion, tree recursion, stack frames','c-blue','mins-blue'],['Graph Algorithms','BFS, DFS, Dijkstra, Bellman-Ford','c-blue','mins-blue'],['Dynamic Programming','LCS, knapsack, matrix chain','c-blue','mins-blue'],['Divide & Conquer','Merge sort analysis, Akra-Bazzi','c-blue','mins-blue'],['Programming NAT Drill','Output prediction, pointer tracing','c-red','mins-gray']],
-  ],
-  // ═══════════════════════════════════════════════════════════════════════════════
-  // PHASE 3: SYSTEMS (Aug–Sep) — Tier 2: OS (6Qs, ~12m) + CO (6Qs, ~12m)
-  // ═══════════════════════════════════════════════════════════════════════════════
-  "3": [
-    [['Warm-up','OS scheduling concepts','c-green','mins-green'],['Warm-up','Sync primitives recall','c-green','mins-green'],['Warm-up','Cache mapping review','c-green','mins-green'],['Warm-up','Pipeline stages recall','c-green','mins-green'],['Warm-up','Full systems recall','c-green','mins-green']],
-    [['CPU Scheduling (82.8%)','FCFS, SJF, RR, Priority, MLFQ','c-blue','mins-blue'],['Process Sync (81.6%)','Semaphores, monitors, crit section','c-blue','mins-blue'],['Cache Memory (80.2%)','Direct/assoc/set-assoc, LRU, FIFO','c-blue','mins-blue'],['Pipelining (79.5%)','Data/ctrl hazards, forwarding, stall','c-blue','mins-blue'],['OS+CO Mock','Timed section; target 17+/22','c-purple','mins-gray']],
-    [['GA Practice','Daily verbal + quant','c-amber','mins-amber'],['GA Practice','Daily verbal + quant','c-amber','mins-amber'],['GA Practice','Daily verbal + quant','c-amber','mins-amber'],['GA Practice','Daily verbal + quant','c-amber','mins-amber'],['GA: Timed Test','Exam-condition GA','c-amber','mins-amber']],
-    [['PYQ: Scheduling','FCFS/SJF/RR 2-mark Qs','c-red','mins-gray'],['PYQ: Sync','Semaphore & monitor Qs','c-red','mins-gray'],['PYQ: Cache','Hit rate & mapping Qs','c-red','mins-gray'],['PYQ: Pipelining','Hazard & CPI Qs','c-red','mins-gray'],['Plan Next Week','Memory topics prep','c-gray','mins-gray']],
-    // Row 5: TOPIC BLOCK 
-    [['CPU Sched Adv (82.8%)','MLFQ, real-time sched, Gantt chart drills','c-blue','mins-blue'],['Sync Advanced (81.6%)','Dining philosophers, readers-writers','c-blue','mins-blue'],['Cache Calc (80.2%)','AMAT, multi-level cache, write policies','c-blue','mins-blue'],['Deadlock (79.4%)','Detection, avoidance, Banker\'s algo','c-blue','mins-blue'],['Mem Mgmt (76.1%)','Paging, segmentation, TLB','c-blue','mins-blue']],
-  ],
-  // ═══════════════════════════════════════════════════════════════════════════════
-  // PHASE 4: BREADTH (Oct–Nov) — Tier 3+4: ToC(5), DB(4), CD(3), DL(3), CN(5)
-  // ═══════════════════════════════════════════════════════════════════════════════
-  "4": [
-    [['Warm-up','Finite automata recall','c-green','mins-green'],['Warm-up','Normalization rules','c-green','mins-green'],['Warm-up','Parsing tables recall','c-green','mins-green'],['Warm-up','Boolean algebra rules','c-green','mins-green'],['Warm-up','Mixed P4 recall','c-green','mins-green']],
-    [['Finite Automata (81.8%)','DFA, NFA, minimization, conversion','c-blue','mins-blue'],['Normalization ↑(81.7%)','FDs, 1NF–BCNF, lossless join','c-green','mins-green'],['Parsing (82.2%)','LL(1), LR(0), SLR, LALR, first/follow','c-blue','mins-blue'],['Boolean Algebra ↑(79.4%)','K-maps, SOP/POS, comb. circuits','c-green','mins-green'],['Breadth Mock','All P4 subjects; target 48–52 total','c-purple','mins-gray']],
-    [['GA Practice','Daily verbal + quant','c-amber','mins-amber'],['GA Practice','Daily verbal + quant','c-amber','mins-amber'],['GA Practice','Daily verbal + quant','c-amber','mins-amber'],['GA Practice','Daily verbal + quant','c-amber','mins-amber'],['GA: Timed Test','Target 12+/15 by now','c-amber','mins-amber']],
-    [['PYQ: ToC','Automata & regex Qs','c-red','mins-gray'],['PYQ: DB','Normalization + RA (77.1%) Qs','c-red','mins-gray'],['PYQ: CD','Parsing + SDT Qs','c-red','mins-gray'],['PYQ: DL','Boolean + K-map Qs','c-red','mins-gray'],['Plan Next Week','Track P4 completion %','c-gray','mins-gray']],
-    // Row 5: TOPIC BLOCK 
-    [['Concurrency (79.6%)','2PL, timestamp ordering, serializability','c-blue','mins-blue'],['Indexing (77.9%)','B+ trees, hash indexes, dense vs sparse','c-blue','mins-blue'],['CN Selective (62.3%)','TCP/IP, subnetting, routing (NAT only)','c-amber','mins-amber'],['SQL Advanced (76.7%)','Nested queries, GROUP BY, HAVING','c-blue','mins-blue'],['SDT (78.1%↑)','S-attributed, L-attributed, annotated trees','c-green','mins-green']],
-  ],
-  // ═══════════════════════════════════════════════════════════════════════════════
-  // PHASE 5: REVISION + MOCKS (Dec–Jan) — Full syllabus, 3 mocks/week
-  // ═══════════════════════════════════════════════════════════════════════════════
-  "5": [
-    [['Warm-up','Tier 1 formula recall','c-green','mins-green'],['Warm-up','Mock 1 weak topics','c-green','mins-green'],['Warm-up','Tier 2 key concepts','c-green','mins-green'],['Warm-up','Lowest-scoring recall','c-green','mins-green'],['Warm-up','Rising topics drill','c-green','mins-green']],
-    [['Tier 1 Revision','Engg Math + DS PYQ solve','c-blue','mins-blue'],['Full Mock (65Q)','Timed 3hr, exam conditions','c-purple','mins-gray'],['Tier 2 Revision','OS + CO + Algo all topics','c-blue','mins-blue'],['Tier 3+4 Revision','ToC + DB + CD + DL selective','c-blue','mins-blue'],['Rising Topics Polish','LA↑, MST↑, Norm↑, Bool↑, Prob↑, SDT↑','c-green','mins-green']],
-    [['GA Practice','Daily verbal + quant','c-amber','mins-amber'],['Mock 1 Analysis','Error log by subject + type','c-gray','mins-gray'],['GA Practice','Daily verbal + quant','c-amber','mins-amber'],['Mock 2 Analysis','Error log: 1-mark vs 2-mark','c-gray','mins-gray'],['GA Master','Timed 15-mark; target 13+/15','c-amber','mins-amber']],
-    [['Rising PYQ Blitz','LA + MST + Norm 2-mark Qs','c-green','mins-green'],['Error Patterns','Categorise: concept vs calc vs silly','c-gray','mins-gray'],['NAT Practice','All subjects NAT Qs (+EV drill)','c-blue','mins-blue'],['PYQ Blitz','10 random mixed past Qs','c-red','mins-gray'],['Plan Next Week','Spaced rep schedule check','c-gray','mins-gray']],
-    // Row 5: TOPIC BLOCK 
-    [['Top 10 Conf Drill','Asymptotic•CPU•Parsing•FA•Norm•Sync•MST','c-blue','mins-blue'],['Rising ↑ Topics','LA↑,Prob↑,MST↑,Norm↑,Bool↑ 2-mark drill','c-green','mins-green'],['Top 11-20 Drill','Cache•Conc•Pipeline•BST•Bool•Deadlock','c-blue','mins-blue'],['30-Topic Speed Drill','1 problem per topic, timed 60min','c-purple','mins-gray'],['All 30 Error Review','Fix mistakes across entire topic set','c-gray','mins-gray']],
-  ],
-  // ═══════════════════════════════════════════════════════════════════════════════
-  // PHASE 6: FINAL SPRINT (Feb ~3 weeks) — NO new topics. Light revision only.
-  // ═══════════════════════════════════════════════════════════════════════════════
-  "6": [
-    [['Formula Sheet','LA + Prob + Calc formulas','c-green','mins-green'],['Formula Sheet','DS + Algo key theorems','c-green','mins-green'],['Formula Sheet','OS + CO key rules','c-green','mins-green'],['Formula Sheet','ToC + DB + CD rules','c-green','mins-green'],['Exam Day','Strategy review + calm','c-amber','mins-amber']],
-    [['Light: Rising Topics','LA↑, Prob↑, MST↑, Norm↑, Bool↑','c-green','mins-green'],['Light: Tier 1','Engg Math + DS key concepts','c-blue','mins-blue'],['Light: Tier 2','OS scheduling + CO cache only','c-blue','mins-blue'],['Light: Tier 3','ToC automata + DB norm only','c-blue','mins-blue'],['🎯 GATE EXAM','GA→NAT→2mk MCQ→1mk MCQ','c-green','mins-green']],
-    [['GA Practice','15min easy confidence set','c-amber','mins-amber'],['GA Practice','10min light set','c-amber','mins-amber'],['GA Practice','10min light set','c-amber','mins-amber'],['Mock Analysis','Final error review','c-gray','mins-gray'],['Exam Strategy','GA 1st, NATs 2nd, 2mk 3rd','c-green','mins-green']],
-    [['Positive Recall','Review things you know well','c-green','mins-green'],['NAT Strategy','Which subjects → NAT Qs (+EV)','c-blue','mins-blue'],['Light Reading','Formula sheet only, 20min max','c-gray','mins-gray'],['Mental Prep','Visualise exam: 65Q, 3hrs','c-gray','mins-gray'],['🏆 Perform!','Trust your 339 days of prep','c-green','mins-green']],
-    // Row 5: TOPIC BLOCK 
-    [['Rising Quick Review','LA↑,MST↑,Norm↑,Bool↑ formulas','c-green','mins-green'],['T1 Key Formulas','Math+DS: 13 topics recall','c-blue','mins-blue'],['T2 Key Formulas','OS+CO+Algo: 10 key topic formulas','c-blue','mins-blue'],['30-Topic Final Check','1 formula + 1 concept per topic','c-purple','mins-gray'],['🎯 All 30 Mastered','Execute: GA→NAT→2mk MCQ','c-green','mins-green']],
-  ],
+const formatShortSubject = (subj: string): string => {
+  if (subj === "Computer Organization and Architecture") return "COA";
+  if (subj === "Programming and Data Structures") return "Prog & DS";
+  if (subj === "Theory of Computation") return "TOC";
+  if (subj === "Engineering Mathematics") return "Engg Math";
+  if (subj === "Discrete Mathematics") return "Discrete Math";
+  if (subj === "General Aptitude") return "GA";
+  return subj;
 };
 
 export default function Roadmap() {
-  const schedule = useAdaptiveSchedule(6, 5);
+  const {
+    currentDay,
+    setCurrentDay,
+    resetToDayOne,
+    streak,
+    lowEnergyMode,
+    toggleLowEnergyMode,
+    completeDay,
+    masteredMtIds,
+    toggleMasteredMt,
+    markDayMicroTopics,
+  } = useAdaptiveSchedule(6, 10);
 
-  const [warmupMins, setWarmupMins] = useState(10);
-  const [deepworkMins, setDeepworkMins] = useState(45);
-  const [gaMins, setGaMins] = useState(15);
-  const [pyqMins, setPyqMins] = useState(20);
-  const [topicMins, setTopicMins] = useState(30);
-  const [ttPhase, setTtPhase] = useState(schedule.currentPhase);
-  const [checkedMilestones, setCheckedMilestones] = useState<Record<string, Record<number, boolean>>>({});
-  const [dailyProgress, setDailyProgress] = useState<Record<string, Record<number, boolean>>>({});
-  
-  const totalMins = schedule.lowEnergyMode ? 10 : warmupMins + deepworkMins + gaMins + pyqMins + topicMins;
-  const dailyHours = totalMins / 60;
+  const top200 = useMemo(() => getTop200MicroTopics(), []);
+  const subjectSummaries = useMemo(() => getSubjectSummaries(), []);
+  const allSubjects = useMemo(() => getAllSubjects(), []);
+  const v4Val = useMemo(() => getV4Validation(), []);
 
-  const todayDateStr = schedule.todayStr;
-  const todayDayIndex = schedule.currentDayIndex;
-  const todaysDayName = schedule.lowEnergyMode ? "REST DAY (Low Energy)" : `DAY ${todayDayIndex + 1} OF PHASE ${schedule.currentPhase}`;
-
+  // Live countdown to Feb 7, 2027
+  const [daysUntilExam, setDaysUntilExam] = useState(55);
   useEffect(() => {
-    const savedM = localStorage.getItem('gate2027_milestones');
-    if (savedM) setCheckedMilestones(JSON.parse(savedM));
-
-    const savedD = localStorage.getItem('gate2027_daily');
-    if (savedD) setDailyProgress(JSON.parse(savedD));
+    const today = new Date();
+    const exam = new Date(`${ROADMAP_EXAM_DATE}T09:00:00`);
+    const diff = Math.max(0, Math.ceil((exam.getTime() - today.getTime()) / (1000 * 60 * 60 * 24)));
+    setDaysUntilExam(diff);
   }, []);
 
-  const toggleCheck = (mId: string, iIndex: number) => {
-    const newChecked = { ...checkedMilestones };
-    if (!newChecked[mId]) newChecked[mId] = {};
-    newChecked[mId][iIndex] = !newChecked[mId][iIndex];
-    setCheckedMilestones(newChecked);
-    localStorage.setItem('gate2027_milestones', JSON.stringify(newChecked));
-  };
-
-  const toggleDailyTask = (dateStr: string, taskIdx: number) => {
-    const newDp = { ...dailyProgress };
-    if (!newDp[dateStr]) newDp[dateStr] = {};
-    newDp[dateStr][taskIdx] = !newDp[dateStr][taskIdx];
-    setDailyProgress(newDp);
-    localStorage.setItem('gate2027_daily', JSON.stringify(newDp));
-  };
-
-  const currentTabStyles = "data-[state=active]:bg-sidebar data-[state=active]:border-border border-transparent";
-  
-  const examDate = new Date('2027-02-01');
-  const [daysLeft, setDaysLeft] = useState(339);
+  // Customizable daily study time sliders (minutes)
+  const [minsWarmup, setMinsWarmup] = useState<number>(() => parseInt(localStorage.getItem("gate2027_v4_mins_w") || "20", 10));
+  const [minsCore, setMinsCore] = useState<number>(() => parseInt(localStorage.getItem("gate2027_v4_mins_c") || "120", 10));
+  const [minsGa, setMinsGa] = useState<number>(() => parseInt(localStorage.getItem("gate2027_v4_mins_g") || "25", 10));
+  const [minsPyq, setMinsPyq] = useState<number>(() => parseInt(localStorage.getItem("gate2027_v4_mins_p") || "75", 10));
+  const [minsFormula, setMinsFormula] = useState<number>(() => parseInt(localStorage.getItem("gate2027_v4_mins_f") || "30", 10));
 
   useEffect(() => {
-    const now = new Date();
-    const diff = examDate.getTime() - now.getTime();
-    setDaysLeft(Math.max(0, Math.floor(diff / (1000 * 60 * 60 * 24))));
-  }, [examDate]);
+    localStorage.setItem("gate2027_v4_mins_w", String(minsWarmup));
+    localStorage.setItem("gate2027_v4_mins_c", String(minsCore));
+    localStorage.setItem("gate2027_v4_mins_g", String(minsGa));
+    localStorage.setItem("gate2027_v4_mins_p", String(minsPyq));
+    localStorage.setItem("gate2027_v4_mins_f", String(minsFormula));
+  }, [minsWarmup, minsCore, minsGa, minsPyq, minsFormula]);
 
-  const totalCalculatedHours = Math.round(daysLeft * dailyHours);
+  // Milestones checked state
+  const [checkedMilestones, setCheckedMilestones] = useState<Record<string, boolean>>(() => {
+    try {
+      return JSON.parse(localStorage.getItem("gate2027_v4_milestones") || "{}");
+    } catch {
+      return {};
+    }
+  });
+  const toggleMilestone = (id: string) => {
+    setCheckedMilestones((prev) => {
+      const next = { ...prev, [id]: !prev[id] };
+      localStorage.setItem("gate2027_v4_milestones", JSON.stringify(next));
+      return next;
+    });
+  };
+
+  // Master List filters
+  const [masterSearch, setMasterSearch] = useState("");
+  const [masterBand, setMasterBand] = useState<"all" | "t1" | "t2" | "t3" | "t4">("all");
+  const [masterSubject, setMasterSubject] = useState<string>("all");
+  const [masterStatus, setMasterStatus] = useState<"all" | "remaining" | "mastered">("all");
+
+  // Compute live @200 mastery stats
+  const masteryStats = useMemo(() => {
+    let masteredCount = 0;
+    let lockedMarks = 0;
+    let totalMarks = 0;
+    let lockedQ = 0;
+    let totalQ = 0;
+
+    top200.forEach((m, idx) => {
+      const key = getMtKey(m, idx);
+      const em = m.expected_marks ?? 0;
+      const eq = m.predicted_count ?? 0;
+      totalMarks += em;
+      totalQ += eq;
+      if (masteredMtIds.has(key)) {
+        masteredCount++;
+        lockedMarks += em;
+        lockedQ += eq;
+      }
+    });
+
+    return {
+      masteredCount,
+      lockedMarks,
+      totalMarks: GATE_DATA.meta.cumulative_yield_milestones?.["200"]?.expected_marks_covered ?? Number(totalMarks.toFixed(2)),
+      lockedQ,
+      totalQ: Number(totalQ.toFixed(2)),
+      pct: (masteredCount / Math.max(1, top200.length)) * 100,
+    };
+  }, [top200, masteredMtIds]);
+
+  // Today's assigned micro-topics for currentDay (1..55)
+  const dayMicroTopics = useMemo(() => {
+    if (currentDay <= 10) {
+      return top200.slice((currentDay - 1) * 4, currentDay * 4);
+    }
+    if (currentDay <= 42) {
+      const start = 40 + (currentDay - 11) * 5;
+      return top200.slice(start, start + 5);
+    }
+    if (currentDay <= 50) {
+      const unmastered = top200.filter((m, idx) => !masteredMtIds.has(getMtKey(m, idx)));
+      if (unmastered.length > 0) {
+        return unmastered.slice(0, 8);
+      }
+      const rotStart = ((currentDay - 43) * 8) % Math.max(1, top200.length - 8);
+      return top200.slice(rotStart, rotStart + 8);
+    }
+    // Days 51..55: Rapid formula recall across Top 100 (20 MTs/day)
+    const start = (currentDay - 51) * 20;
+    return top200.slice(start, start + 20);
+  }, [currentDay, top200, masteredMtIds]);
+
+  const currentPhaseObj = getPhaseObj(currentDay);
+  const scaleFactor = lowEnergyMode ? 0.5 : 1;
+  const totalDailyMins = Math.round((minsWarmup + minsCore + minsGa + minsPyq + minsFormula) * scaleFactor);
+
+  // Filtered @200 Master List
+  const filteredMasterList = useMemo(() => {
+    return top200
+      .map((m, idx) => ({ m, idx, key: getMtKey(m, idx), rank: m.rank ?? idx + 1 }))
+      .filter(({ m, key, rank }) => {
+        if (masterBand === "t1" && rank > 40) return false;
+        if (masterBand === "t2" && (rank <= 40 || rank > 100)) return false;
+        if (masterBand === "t3" && (rank <= 100 || rank > 150)) return false;
+        if (masterBand === "t4" && rank <= 150) return false;
+        if (masterSubject !== "all" && m.subject !== masterSubject) return false;
+        const isDone = masteredMtIds.has(key);
+        if (masterStatus === "mastered" && !isDone) return false;
+        if (masterStatus === "remaining" && isDone) return false;
+        if (masterSearch.trim()) {
+          const q = masterSearch.toLowerCase();
+          if (
+            !m.micro_topic.toLowerCase().includes(q) &&
+            !m.topic.toLowerCase().includes(q) &&
+            !m.subject.toLowerCase().includes(q) &&
+            !(m.skill_group || "").toLowerCase().includes(q)
+          ) {
+            return false;
+          }
+        }
+        return true;
+      });
+  }, [top200, masterBand, masterSubject, masterStatus, masterSearch, masteredMtIds]);
+
+  const todayAllDone =
+    dayMicroTopics.length > 0 &&
+    dayMicroTopics.every((m, idx) => masteredMtIds.has(getMtKey(m, idx)));
+
+  const handleCompleteToday = () => {
+    if (currentDay <= 42) {
+      const keys = dayMicroTopics.map((m, idx) => getMtKey(m, idx));
+      markDayMicroTopics(keys, true);
+    }
+    completeDay();
+  };
 
   return (
-    <div className="space-y-8 max-w-7xl mx-auto p-4 md:p-8 animate-fade-in pb-20">
-      <div className="flex flex-col gap-4 mb-4">
-        <Badge variant="outline" className="w-fit mb-2 text-emerald-500 border-emerald-500/30 tracking-widest uppercase font-mono text-[10px] bg-emerald-500/5">
-          // GATE CSE 2027 — IIT Mandi Target
-        </Badge>
-        <h1 className="text-3xl md:text-5xl font-extrabold tracking-tight text-foreground flex items-center gap-3">
-          1-Year Study <span className="text-primary">Roadmap</span>
-        </h1>
-        <p className="text-base md:text-xl text-muted-foreground max-w-3xl">
-          Data-driven preparation plan built on ML model predictions (R² = 76.67%) with a dual score path. <br/>
-          {totalMins} minutes daily. Every session counts.
-        </p>
-
-        <div className="flex flex-wrap gap-6 mt-4">
-          <div className="flex flex-col">
-            <span className="text-2xl font-mono font-bold text-orange-500 flex items-center gap-1">
-              <Zap className="w-5 h-5 fill-orange-500 shrink-0" />
-              {schedule.streak}
-            </span>
-            <span className="text-xs text-muted-foreground uppercase tracking-wider">Day Streak</span>
-          </div>
-          <div className="flex flex-col">
-            <span className="text-2xl font-mono font-bold text-primary">{totalCalculatedHours}</span>
-            <span className="text-xs text-muted-foreground uppercase tracking-wider">Total Hours</span>
-          </div>
-          <div className="flex flex-col">
-            <span className="text-2xl font-mono font-bold text-primary">{dailyHours.toFixed(1)}h</span>
-            <span className="text-xs text-muted-foreground uppercase tracking-wider">Daily Session</span>
-          </div>
-          <div className="flex flex-col">
-            <span className="text-2xl font-mono font-bold text-primary">6</span>
-            <span className="text-xs text-muted-foreground uppercase tracking-wider">Phases</span>
-          </div>
-          <div className="flex flex-col">
-            <span className="text-2xl font-mono font-bold text-primary">62-68</span>
-            <span className="text-xs text-muted-foreground uppercase tracking-wider">Target Marks Band</span>
-          </div>
-          <div className="flex flex-col">
-            <span className="text-2xl font-mono font-bold text-primary">620-700</span>
-            <span className="text-xs text-muted-foreground uppercase tracking-wider">Score Path</span>
-          </div>
-        </div>
-      </div>
-
-      <Tabs defaultValue="phases" className="w-full">
-        <TabsList className="flex flex-wrap justify-start h-auto bg-transparent mb-6 border-b border-border rounded-none p-0 overflow-x-auto w-full gap-1 snap-x">
-          <TabsTrigger value="phases" className={`font-mono text-xs px-4 py-3 rounded-t-lg border-x border-t ${currentTabStyles}`}>PHASES</TabsTrigger>
-          <TabsTrigger value="year" className={`font-mono text-xs px-4 py-3 rounded-t-lg border-x border-t ${currentTabStyles}`}>YEAR VIEW</TabsTrigger>
-          <TabsTrigger value="timetable" className={`font-mono text-xs px-4 py-3 rounded-t-lg border-x border-t ${currentTabStyles}`}>WEEKLY TABLE</TabsTrigger>
-          <TabsTrigger value="daily" className={`font-mono text-xs px-4 py-3 rounded-t-lg border-x border-t ${currentTabStyles}`}>DAILY SESSION</TabsTrigger>
-          <TabsTrigger value="subjects" className={`font-mono text-xs px-4 py-3 rounded-t-lg border-x border-t ${currentTabStyles}`}>SUBJECT MAP</TabsTrigger>
-          <TabsTrigger value="milestones" className={`font-mono text-xs px-4 py-3 rounded-t-lg border-x border-t ${currentTabStyles}`}>MILESTONES</TabsTrigger>
-          <TabsTrigger value="strategy" className={`font-mono text-xs px-4 py-3 rounded-t-lg border-x border-t ${currentTabStyles}`}>STRATEGY</TabsTrigger>
-        </TabsList>
-
-        <TabsContent value="phases" className="space-y-6">
-          <div className="mb-8">
-            <h2 className="text-xl font-bold flex items-center gap-3 border-l-4 border-primary pl-3">Study Phases</h2>
-            <p className="text-sm text-muted-foreground mt-2">6 progressive phases from foundation to exam day. Each phase has a clear focus and target outcome.</p>
-          </div>
-
-          <div className="bg-sidebar border border-border rounded-xl p-4 md:p-6 flex flex-wrap items-center gap-6 mb-8">
-            <div>
-              <div className="text-xs font-mono text-muted-foreground">EXAM DATE</div>
-              <div className="text-3xl font-mono font-bold text-primary">FEB 2027</div>
+    <div className="space-y-6 max-w-7xl mx-auto animate-fade-in pb-10">
+      {/* HERO / PROGRESS HEADER */}
+      <Card className="border border-border bg-gradient-to-br from-slate-900 via-slate-900 to-indigo-950 text-slate-100 shadow-xl">
+        <CardContent className="pt-6 pb-6">
+          <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-6">
+            <div className="space-y-2">
+              <div className="flex flex-wrap items-center gap-2">
+                <Badge className="bg-indigo-600 hover:bg-indigo-600 text-white font-mono">
+                  v4 @200 ROADMAP
+                </Badge>
+                <Badge variant="outline" className="text-emerald-300 border-emerald-500/40 bg-emerald-500/10">
+                  Start: Today (Dec 14, 2026) → Exam: Feb 7, 2027
+                </Badge>
+                {streak > 0 && (
+                  <Badge variant="outline" className="text-orange-300 border-orange-500/40 bg-orange-500/10 gap-1">
+                    <Flame className="h-3 w-3" /> {streak} Day Streak
+                  </Badge>
+                )}
+              </div>
+              <h1 className="text-2xl md:text-3xl font-bold tracking-tight flex items-center gap-2.5">
+                <MapIcon className="h-7 w-7 text-indigo-400" />
+                GATE CS 2027 — Top 200 (@200) Mastery Plan
+              </h1>
+              <p className="text-sm text-slate-300 max-w-2xl">
+                Study the exact <strong className="text-white">200 highest-ROI v4 atomic micro-topics</strong> in
+                42 days (4–5 MTs/day), then lock 4 full mocks &amp; formula taper before Feb 7, 2027.
+              </p>
             </div>
-            <div className="text-border hidden md:block text-2xl">·</div>
-            <div>
-              <div className="text-xs font-mono text-muted-foreground">DAYS LEFT</div>
-              <div className="text-3xl font-mono font-bold text-primary">{daysLeft}</div>
-            </div>
-            <div className="text-border hidden md:block text-2xl">·</div>
-            <div>
-              <div className="text-xs font-mono text-muted-foreground">WEEKS</div>
-              <div className="text-3xl font-mono font-bold text-primary">{Math.floor(daysLeft/7)}</div>
-            </div>
-            <div className="text-border hidden md:block text-2xl">·</div>
-            <div className="flex-1 text-right text-sm text-muted-foreground hidden md:block">
-              Start today. Every session matters.<br/>
-              <strong className="text-primary">{daysLeft} days = {Math.round(daysLeft * dailyHours)} hours of study remaining.</strong>
+
+            {/* 4 Key KPI Tiles */}
+            <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 flex-shrink-0">
+              <div className="bg-white/5 border border-white/10 rounded-xl px-4 py-3 text-center">
+                <p className="text-2xl font-bold font-mono text-amber-400">{daysUntilExam}</p>
+                <p className="text-[10px] uppercase tracking-wider text-slate-400 font-semibold">Days to Exam</p>
+              </div>
+              <div className="bg-white/5 border border-white/10 rounded-xl px-4 py-3 text-center">
+                <p className="text-2xl font-bold font-mono text-emerald-400">
+                  {masteryStats.masteredCount}<span className="text-sm text-slate-400">/200</span>
+                </p>
+                <p className="text-[10px] uppercase tracking-wider text-slate-400 font-semibold">@200 Mastered</p>
+              </div>
+              <div className="bg-white/5 border border-white/10 rounded-xl px-4 py-3 text-center">
+                <p className="text-2xl font-bold font-mono text-indigo-300">
+                  {masteryStats.lockedMarks.toFixed(1)}<span className="text-sm text-slate-400">/{masteryStats.totalMarks.toFixed(1)}</span>
+                </p>
+                <p className="text-[10px] uppercase tracking-wider text-slate-400 font-semibold">Marks Locked</p>
+              </div>
+              <div className="bg-white/5 border border-white/10 rounded-xl px-4 py-3 text-center">
+                <p className="text-2xl font-bold font-mono text-sky-300">
+                  Day {currentDay}<span className="text-sm text-slate-400">/55</span>
+                </p>
+                <p className="text-[10px] uppercase tracking-wider text-slate-400 font-semibold">Active Session</p>
+              </div>
             </div>
           </div>
 
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-            {[
-              { num: '01', name: 'FOUNDATION', period: 'Mar 2026 – May 2026', badge: 'TIER 1', duration: 90, 
-                focus: 'Build the mathematical and structural foundation. Engg Math (9 predicted Qs, 66.7% avg conf) is the highest-weighted technical subject. Linear Algebra recent avg jumped 2.88→4.33 Qs — highest ROI single topic. Target: 11–12/~15 marks from Engg Math alone.', 
-                tags: [{t:'Linear Algebra ↑80.3%', c:'border-emerald-500/30 text-emerald-500', dot:'bg-emerald-500'}, {t:'Probability ↑78%', c:'border-emerald-500/30 text-emerald-500', dot:'bg-emerald-500'}, {t:'Calculus 76.8%', c:'border-blue-500/30 text-sky-400', dot:'bg-sky-400'}, {t:'Graphs 80.4%', c:'border-blue-500/30 text-sky-400', dot:'bg-sky-400'}, {t:'Trees 78.3%', c:'border-amber-500/20 text-amber-400', dot:'bg-amber-400'}, {t:'Linked Lists 78.6%', c:'border-amber-500/20 text-amber-400', dot:'bg-amber-400'}, {t:'GA Daily 15min', c:'border-blue-500/30 text-sky-400', dot:'bg-sky-400'}],
-                color: 'text-emerald-500', bg: 'bg-emerald-500/5', border: 'border-emerald-500/20'
-              },
-              { num: '02', name: 'ALGORITHMS & DS', period: 'Jun 2026 – Jul 2026', badge: 'TIER 1+2', duration: 61, 
-                focus: 'Asymptotic Analysis = 83.8% conf — HIGHEST in entire model. MST Rising 81.1% (recent avg 1.77→2.33). Advanced DS: Heaps 80.6%, BSTs 79.5%. Programming: Recursion 76.2% NAT-only. Target: 12–14 marks from Algo+DS combined. First full mock by Jul end: 35–40.', 
-                tags: [{t:'Asymptotic 83.8% #1', c:'border-blue-500/30 text-sky-400', dot:'bg-sky-400'}, {t:'MST ↑81.1%', c:'border-emerald-500/30 text-emerald-500', dot:'bg-emerald-500'}, {t:'Heaps 80.6%', c:'border-amber-500/20 text-amber-400', dot:'bg-amber-400'}, {t:'BSTs 79.5%', c:'border-amber-500/20 text-amber-400', dot:'bg-amber-400'}, {t:'Hashing 76.4%', c:'border-amber-500/20 text-amber-400', dot:'bg-amber-400'}, {t:'Sorting 75.3% ↓', c:'border-rose-500/20 text-rose-400', dot:'bg-rose-400'}, {t:'Recursion 76.2%', c:'border-blue-500/30 text-sky-400', dot:'bg-sky-400'}],
-                color: 'text-blue-500', bg: 'bg-blue-500/5', border: 'border-blue-500/20'
-              },
-              { num: '03', name: 'SYSTEMS', period: 'Aug 2026 – Sep 2026', badge: 'TIER 2', duration: 61, 
-                focus: 'OS + CO — the two subjects the model predicted with ~0 error in 2026 (most predictable section). 4 OS topics >76% conf, 2 CO topics >79%. CPU Scheduling 82.8% and Process Sync 81.6% cover most OS marks. Target: OS 9–10/~12 + CO 7–8/~12 = 16–18 total.', 
-                tags: [{t:'CPU Sched 82.8%', c:'border-blue-500/30 text-sky-400', dot:'bg-sky-400'}, {t:'Proc Sync 81.6%', c:'border-blue-500/30 text-sky-400', dot:'bg-sky-400'}, {t:'Cache 80.2%', c:'border-blue-500/30 text-sky-400', dot:'bg-sky-400'}, {t:'Pipeline 79.5%', c:'border-amber-500/20 text-amber-400', dot:'bg-amber-400'}, {t:'Deadlock 79.4%', c:'border-amber-500/20 text-amber-400', dot:'bg-amber-400'}, {t:'Mem Mgmt 76.1%', c:'border-amber-500/20 text-amber-400', dot:'bg-amber-400'}],
-                color: 'text-amber-500', bg: 'bg-amber-500/5', border: 'border-amber-500/20'
-              },
-              { num: '04', name: 'BREADTH', period: 'Oct 2026 – Nov 2026', badge: 'TIER 3+4', duration: 61, 
-                focus: 'Remaining 5 subjects — focus on HIGH-CONFIDENCE topics ONLY (Section 7.3/7.4). 10 topics >76% conf across ToC/DB/CD/DL/CN. Skip low-conf areas. CN: NAT questions only (+EV, zero neg). Target: 9–11 marks from ToC+Algo+DBs combined. Full mock: 48–52.', 
-                tags: [{t:'Parsing 82.2%', c:'border-blue-500/30 text-sky-400', dot:'bg-sky-400'}, {t:'FA 81.8%', c:'border-blue-500/30 text-sky-400', dot:'bg-sky-400'}, {t:'Norm ↑81.7%', c:'border-emerald-500/30 text-emerald-500', dot:'bg-emerald-500'}, {t:'Bool ↑79.4%', c:'border-emerald-500/30 text-emerald-500', dot:'bg-emerald-500'}, {t:'SDT ↑78.1%', c:'border-emerald-500/30 text-emerald-500', dot:'bg-emerald-500'}, {t:'Concurrency 79.6%', c:'border-amber-500/20 text-amber-400', dot:'bg-amber-400'}, {t:'SQL 76.7%, RA 77.1%', c:'border-amber-500/20 text-amber-400', dot:'bg-amber-400'}, {t:'CN: NAT only', c:'border-rose-500/20 text-rose-400', dot:'bg-rose-400'}],
-                color: 'text-purple-400', bg: 'bg-purple-500/5', border: 'border-purple-500/20'
-              },
-              { num: '05', name: 'REVISION + MOCKS', period: 'Dec 2026 – Jan 2027', badge: 'CRITICAL', duration: 61, 
-                focus: 'Full syllabus revision using spaced repetition: T1 every 2wk, T2 every 3wk, T3 every 4wk. Mock tests 3×/week — error-log every mock. PYQ blitz by subject (10+ years). Rising topics polish: LA↑, MST↑, Norm↑, Bool↑, Prob↑, SDT↑. GA must score 13+/15 consistently. Mock target ladder: 52→56→60 (620-safe) → 63+ (700-push).', 
-                tags: [{t:'3 Mocks/Week', c:'border-blue-500/30 text-sky-400', dot:'bg-sky-400'}, {t:'Rising Topic Polish', c:'border-emerald-500/30 text-emerald-500', dot:'bg-emerald-500'}, {t:'PYQ Blitz 10yr', c:'border-blue-500/30 text-sky-400', dot:'bg-sky-400'}, {t:'GA 13+/15', c:'border-amber-500/20 text-amber-400', dot:'bg-amber-400'}, {t:'NAT Strategy Lock', c:'border-amber-500/20 text-amber-400', dot:'bg-amber-400'}, {t:'Weak Topic Sprint', c:'border-rose-500/20 text-rose-400', dot:'bg-rose-400'}, {t:'Spaced Repetition', c:'border-purple-500/20 text-purple-400', dot:'bg-purple-400'}],
-                color: 'text-rose-500', bg: 'bg-rose-500/5', border: 'border-rose-500/20'
-              },
-              { num: '06', name: 'FINAL SPRINT', period: 'Feb 2027 · ~3 weeks', badge: 'EXAM', duration: 21, 
-                focus: 'NO new topics. Light revision only. 1 mock/week max. Formula sheets, quick-recall drills. Sleep 8+ hours mandatory. Exam order: GA first (13+/15) → NAT Qs (all, +EV, 0 neg) → 2-mark MCQs (eliminate 2 then pick) → 1-mark MCQs. Target raw bands: 60–63 (620-safe) and 63–68 (700-push).', 
-                tags: [{t:'Formula Sheets Only', c:'border-emerald-500/30 text-emerald-500', dot:'bg-emerald-500'}, {t:'1 Mock Max', c:'border-amber-500/20 text-amber-400', dot:'bg-amber-400'}, {t:'Sleep 8+ Hours', c:'border-blue-500/30 text-sky-400', dot:'bg-sky-400'}, {t:'GA→NAT→2mk→1mk', c:'border-emerald-500/30 text-emerald-500', dot:'bg-emerald-500'}, {t:'Mental + Physical Rest', c:'border-amber-500/20 text-amber-400', dot:'bg-amber-400'}],
-                color: 'text-amber-400', bg: 'bg-amber-400/5', border: 'border-amber-400/20'
-              }
-            ].map((p, i) => (
-              <Card key={i} className={`hover:shadow-lg transition-transform hover:-translate-y-1 bg-card border-border overflow-hidden flex flex-col`}>
-                <div className={`p-4 flex items-center gap-4 ${p.bg} border-b ${p.border}`}>
-                  <div className={`text-4xl font-mono font-bold opacity-30 ${p.color}`}>{p.num}</div>
-                  <div className="flex-1">
-                    <div className={`text-sm font-mono font-bold tracking-wide ${p.color}`}>{p.name}</div>
-                    <div className="text-xs text-muted-foreground mt-1">{p.period}</div>
-                  </div>
-                  <Badge variant="outline" className={`font-mono text-[10px] ${p.color} border-current bg-background/50`}>{p.badge}</Badge>
-                </div>
-                <CardContent className="p-5 flex-1 flex flex-col">
-                  <p className="text-xs text-muted-foreground leading-relaxed mb-4">{p.focus}</p>
-                  <div className="flex flex-wrap gap-2 mb-4">
-                    {p.tags.map((t, j) => (
-                      <span key={j} className={`text-[10px] px-2 py-1 rounded-full border bg-background/50 flex items-center gap-1.5 ${t.c}`}>
-                        <span className={`w-1 h-1 rounded-full ${t.dot}`}></span>
-                        {t.t}
-                      </span>
-                    ))}
-                  </div>
-                  <div className="pt-3 mt-auto border-t border-border flex justify-between items-center text-xs font-mono">
-                    <span className="text-muted-foreground">~{p.num==='06' ? '32' : Math.round(p.duration * dailyHours)} hrs total</span>
-                    <span className="font-bold text-foreground">{p.num==='06' ? 'Light sessions only' : `${dailyHours.toFixed(1)}h/day × ${p.duration} days`}</span>
-                  </div>
-                </CardContent>
-              </Card>
-            ))}
-          </div>
-        </TabsContent>
-
-        <TabsContent value="year" className="space-y-6">
-          <div className="mb-4">
-            <h2 className="text-xl font-bold flex items-center gap-3 border-l-4 border-primary pl-3">12-Month Overview</h2>
-            <p className="text-sm text-muted-foreground mt-2">Each block represents 1 month. Click to see the primary focus for that month.</p>
-          </div>
-          
-          <div className="overflow-x-auto pb-4">
-            <div className="grid grid-cols-6 md:grid-cols-12 gap-1.5 min-w-[700px]">
-              {months.map((m, i) => (
-                <div key={i} className="flex flex-col gap-1 group">
-                  <div className={`text-center font-mono text-[10px] tracking-wide ${m.color}`}>{m.name}</div>
-                  <div 
-                    className={`rounded-md p-2 flex flex-col items-center justify-center gap-1 min-h-[80px] border border-transparent transition-all group-hover:scale-105 group-hover:shadow-md cursor-pointer relative ${m.bg}`} 
-                  >
-                    <div className="font-mono text-[9px] opacity-70">{m.phase}</div>
-                    <div className="text-[10px] font-semibold text-center leading-tight text-foreground whitespace-pre-line">{m.subj}</div>
-                    <div className="font-mono text-[9px] mt-auto opacity-60">~{Math.round(30 * dailyHours)}h</div>
-
-                    {/* Tooltip on hover */}
-                    <div className="absolute top-full left-1/2 -translate-x-1/2 mt-2 w-48 p-2 bg-popover border border-border rounded-md shadow-lg opacity-0 invisible group-hover:opacity-100 group-hover:visible transition-all z-50 pointer-events-none text-xs text-popover-foreground leading-relaxed">
-                      {monthDetails[i]}
-                    </div>
-                  </div>
-                </div>
-              ))}
-            </div>
-          </div>
-        </TabsContent>
-
-        <TabsContent value="timetable" className="space-y-6">
-          <div className="mb-4 flex flex-col md:flex-row md:items-center justify-between gap-4">
-            <div>
-              <h2 className="text-xl font-bold flex items-center gap-3 border-l-4 border-primary pl-3">Weekly Timetable</h2>
-              <p className="text-sm text-muted-foreground mt-2">Each day = {totalMins} minutes. Dynamically updates by phase with checkpoints for 620-safe and 700-push attempts.</p>
-            </div>
-            <Select value={ttPhase} onValueChange={setTtPhase}>
-              <SelectTrigger className="w-full md:w-[300px]">
-                <SelectValue placeholder="Select Phase" />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value="1">Phase 1: Foundation (Mar–May)</SelectItem>
-                <SelectItem value="2">Phase 2: Algorithms & DS (Jun–Jul)</SelectItem>
-                <SelectItem value="3">Phase 3: Systems (Aug–Sep)</SelectItem>
-                <SelectItem value="4">Phase 4: Breadth (Oct–Nov)</SelectItem>
-                <SelectItem value="5">Phase 5: Revision (Dec–Jan)</SelectItem>
-                <SelectItem value="6">Phase 6: Final Sprint (Feb)</SelectItem>
-              </SelectContent>
-            </Select>
-          </div>
-
-          <div className="rounded-xl border border-border bg-card overflow-x-auto">
-            <div className="min-w-[800px] grid grid-cols-[120px_repeat(7,1fr)]">
-              <div className="p-3 border-r border-b border-border bg-sidebar font-mono text-[10px] text-muted-foreground text-center flex items-center justify-center uppercase tracking-wider">Session</div>
-              {days.map(d => (
-                <div key={d} className="p-3 border-r border-b border-border bg-sidebar font-mono text-[11px] text-foreground text-center font-bold">{d}</div>
-              ))}
-              
-              {['WARM-UP', 'DEEP WORK', 'GA PRACTICE', 'PYQ SPRINT', 'TOPIC BLOCK'].map((slotName, rowIdx) => {
-                const rowData = ttData[ttPhase][rowIdx];
-                const customMins = [warmupMins, deepworkMins, gaMins, pyqMins, topicMins][rowIdx];
-                
-                return (
-                  <React.Fragment key={slotName}>
-                    <div className="p-2 border-r border-b border-border bg-sidebar/50 flex flex-col items-center justify-center text-center">
-                      <span className="font-mono text-[10px] text-muted-foreground leading-tight">{slotName}</span>
-                      <span className="font-mono text-[10px] text-primary">{customMins} min</span>
-                    </div>
-                    {rowData.map((cell, colIdx) => {
-                      const [label, detail, clsMain, _] = cell;
-                      const isGreen = clsMain === 'c-green';
-                      const isBlue = clsMain === 'c-blue';
-                      const isAmber = clsMain === 'c-amber';
-                      const isRed = clsMain === 'c-red';
-                      const isPurple = clsMain === 'c-purple';
-                      
-                      const bgClass = isGreen ? 'bg-emerald-500/5 border-l-2 border-emerald-500' :
-                                      isBlue ? 'bg-blue-500/5 border-l-2 border-blue-500' :
-                                      isAmber ? 'bg-amber-500/5 border-l-2 border-amber-500' :
-                                      isRed ? 'bg-rose-500/5 border-l-2 border-rose-500' :
-                                      isPurple ? 'bg-purple-500/5 border-l-2 border-purple-500' :
-                                      'bg-slate-500/5 border-l-2 border-slate-500';
-                                      
-                      const pillClass = isGreen ? 'bg-emerald-500/20 text-emerald-500' :
-                                        isBlue ? 'bg-blue-500/20 text-sky-400' :
-                                        isAmber ? 'bg-amber-500/20 text-amber-400' :
-                                        'bg-slate-500/20 text-muted-foreground';
-
-                      return (
-                        <div key={colIdx} className={`p-2 border-r border-b border-border flex flex-col gap-1 ${bgClass}`}>
-                          <div className="font-semibold text-[11px] leading-tight text-foreground">{label}</div>
-                          <div className="text-[10px] text-muted-foreground leading-tight">{detail}</div>
-                          <div className={`mt-auto w-fit font-mono text-[9px] px-1.5 py-0.5 rounded-sm ${pillClass}`}>
-                            {customMins}m
-                          </div>
-                        </div>
-                      )
-                    })}
-                  </React.Fragment>
-                )
-              })}
-            </div>
-          </div>
-        </TabsContent>
-
-        <TabsContent value="daily" className="space-y-6">
-          <div className="mb-4">
-            <h2 className="text-xl font-bold flex items-center gap-3 border-l-4 border-primary pl-3">Daily Session Customizer</h2>
-            <p className="text-sm text-muted-foreground mt-2">Adjust your daily study distribution. Total time scales automatically across the roadmap and supports both 620-safe and 700-push tracks.</p>
-          </div>
-
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-            <Card className="bg-card">
-              <CardHeader>
-                <CardTitle className="text-lg flex justify-between items-center">
-                  <span>Allocate Minutes</span>
-                  <span className="text-primary font-mono text-xl">{totalMins} min ({dailyHours.toFixed(1)}h)</span>
-                </CardTitle>
-                <CardDescription>Drag sliders to customize your 4-phase daily workflow.</CardDescription>
-              </CardHeader>
-              <CardContent className="space-y-6">
-                <div className="space-y-3">
-                  <div className="flex justify-between text-sm">
-                    <span className="text-emerald-500 font-medium">Warm-Up / Recall</span>
-                    <span className="font-mono text-muted-foreground">{warmupMins} min</span>
-                  </div>
-                  <Slider value={[warmupMins]} onValueChange={v => setWarmupMins(v[0])} max={30} step={5} className="[&_[role=slider]]:border-emerald-500" />
-                </div>
-                <div className="space-y-3">
-                  <div className="flex justify-between text-sm">
-                    <span className="text-blue-500 font-medium">Deep Work Block</span>
-                    <span className="font-mono text-muted-foreground">{deepworkMins} min</span>
-                  </div>
-                  <Slider value={[deepworkMins]} onValueChange={v => setDeepworkMins(v[0])} max={180} step={15} className="[&_[role=slider]]:border-blue-500" />
-                </div>
-                <div className="space-y-3">
-                  <div className="flex justify-between text-sm">
-                    <span className="text-amber-500 font-medium">GA Practice</span>
-                    <span className="font-mono text-muted-foreground">{gaMins} min</span>
-                  </div>
-                  <Slider value={[gaMins]} onValueChange={v => setGaMins(v[0])} max={45} step={5} className="[&_[role=slider]]:border-amber-500" />
-                </div>
-                <div className="space-y-3">
-                  <div className="flex justify-between text-sm">
-                    <span className="text-rose-500 font-medium">PYQ Sprint</span>
-                    <span className="font-mono text-muted-foreground">{pyqMins} min</span>
-                  </div>
-                  <Slider value={[pyqMins]} onValueChange={v => setPyqMins(v[0])} max={90} step={10} className="[&_[role=slider]]:border-rose-500" />
-                </div>
-                <div className="space-y-3">
-                  <div className="flex justify-between text-sm">
-                    <span className="text-purple-500 font-medium">Topic Deep Dive</span>
-                    <span className="font-mono text-muted-foreground">{topicMins} min</span>
-                  </div>
-                  <Slider value={[topicMins]} onValueChange={v => setTopicMins(v[0])} max={90} step={10} className="[&_[role=slider]]:border-purple-500" />
-                </div>
-
-                <div className="pt-6 border-t border-border">
-                  <div className="flex w-full h-8 rounded-md overflow-hidden bg-sidebar-border border border-border">
-                    <div style={{ width: `${(warmupMins/totalMins)*100}%` }} className="bg-emerald-500/80 flex items-center justify-center font-mono text-[10px] text-zinc-900 font-bold overflow-hidden transition-all">{warmupMins}m</div>
-                    <div style={{ width: `${(deepworkMins/totalMins)*100}%` }} className="bg-blue-500/80 flex items-center justify-center font-mono text-[10px] text-zinc-900 font-bold overflow-hidden transition-all">{deepworkMins}m</div>
-                    <div style={{ width: `${(gaMins/totalMins)*100}%` }} className="bg-amber-500/80 flex items-center justify-center font-mono text-[10px] text-zinc-900 font-bold overflow-hidden transition-all">{gaMins}m</div>
-                    <div style={{ width: `${(pyqMins/totalMins)*100}%` }} className="bg-rose-500/80 flex items-center justify-center font-mono text-[10px] text-zinc-900 font-bold overflow-hidden transition-all">{pyqMins}m</div>
-                    <div style={{ width: `${(topicMins/totalMins)*100}%` }} className="bg-purple-500/80 flex items-center justify-center font-mono text-[10px] text-zinc-900 font-bold overflow-hidden transition-all">{topicMins}m</div>
-                  </div>
-                </div>
-              </CardContent>
-            </Card>
-
-            <div className="space-y-4">
-              <Card className="bg-card relative overflow-hidden">
-                <CardHeader className="py-4 border-b border-border/50 mb-2">
-                  <CardTitle className="text-sm font-mono text-muted-foreground uppercase tracking-widest flex items-center justify-between">
-                    <span>Today's Itinerary</span>
-                    <Badge variant="outline" className={`${schedule.lowEnergyMode ? 'bg-orange-500/10 text-orange-500 border-orange-500/20' : 'bg-primary/10 text-primary border-primary/20'}`}>
-                      {todaysDayName}
-                    </Badge>
-                  </CardTitle>
-                  <div className="flex items-center justify-between mt-3 pt-2">
-                    <div className="flex flex-col">
-                      <span className="text-xs font-bold text-foreground">Low Energy Mode</span>
-                      <span className="text-[10px] text-muted-foreground">Keep your habit alive (10m)</span>
-                    </div>
-                    <Switch checked={schedule.lowEnergyMode} onCheckedChange={schedule.toggleLowEnergyMode} />
-                  </div>
-                </CardHeader>
-                <CardContent className="space-y-1 pb-6">
-                  {schedule.lowEnergyMode ? (
-                    <div className="flex items-start gap-3 py-4 border-b border-border/50 bg-orange-500/5 -mx-6 px-6 relative">
-                      <div className="mt-0.5">
-                        <Checkbox 
-                          id="daily-micro"
-                          checked={!!dailyProgress[todayDateStr]?.['micro']}
-                          onCheckedChange={() => toggleDailyTask(todayDateStr, 'micro' as any)}
-                          className="data-[state=checked]:bg-orange-500 data-[state=checked]:border-orange-500"
-                        />
-                      </div>
-                      <div className="flex-1 min-w-0">
-                        <label htmlFor="daily-micro" className="cursor-pointer text-sm font-bold text-orange-500 hover:opacity-80 transition-opacity">
-                          Minimum Viable Routine (10m)
-                        </label>
-                        <div className="mt-1.5 bg-background/50 border border-orange-500/20 p-2 rounded-md text-xs border-l-2 border-l-orange-500">
-                          <span className="font-semibold text-foreground block">Light GA Practice & Formula Recap</span>
-                          <span className="text-muted-foreground block mt-0.5">No deep work today. Just show up and keep the streak alive.</span>
-                        </div>
-                      </div>
-                    </div>
-                  ) : (
-                  [
-                    { id: 0, title: 'Warm-Up', mins: warmupMins, tColor: 'text-emerald-500', bColor: 'border-emerald-500', cbClass: 'data-[state=checked]:bg-emerald-500 data-[state=checked]:border-emerald-500', tt: ttData[schedule.currentPhase][0][todayDayIndex], desc: "Revise yesterday's notes. 2–3 key concepts." },
-                    { id: 1, title: 'Deep Work Block', mins: deepworkMins, tColor: 'text-blue-500', bColor: 'border-blue-500', cbClass: 'data-[state=checked]:bg-blue-500 data-[state=checked]:border-blue-500', tt: ttData[schedule.currentPhase][1][todayDayIndex], desc: "New concept or problem-set for today's topic." },
-                    { id: 2, title: 'GA Practice', mins: gaMins, tColor: 'text-amber-500', bColor: 'border-amber-500', cbClass: 'data-[state=checked]:bg-amber-500 data-[state=checked]:border-amber-500', tt: ttData[schedule.currentPhase][2][todayDayIndex], desc: "Daily GA regardless of phase." },
-                    { id: 3, title: 'PYQ Sprint', mins: pyqMins, tColor: 'text-rose-500', bColor: 'border-rose-500', cbClass: 'data-[state=checked]:bg-rose-500 data-[state=checked]:border-rose-500', tt: ttData[schedule.currentPhase][3][todayDayIndex], desc: "Solve previous year questions. Mark doubts." },
-                    { id: 4, title: 'Topic Deep Dive', mins: topicMins, tColor: 'text-purple-500', bColor: 'border-purple-500', cbClass: 'data-[state=checked]:bg-purple-500 data-[state=checked]:border-purple-500', tt: ttData[schedule.currentPhase][4][todayDayIndex], desc: "Dedicated deep dive into a specific topic." },
-                  ].map((task) => {
-                    const isChecked = !!dailyProgress[todayDateStr]?.[task.id];
-                    return (
-                      <div key={task.id} className={`flex items-start gap-3 py-3 ${task.id !== 4 ? 'border-b border-border/50' : ''}`}>
-                        <div className="mt-0.5">
-                          <Checkbox 
-                            id={`daily-${task.id}`}
-                            checked={isChecked}
-                            onCheckedChange={() => toggleDailyTask(todayDateStr, task.id)}
-                            className={task.cbClass}
-                          />
-                        </div>
-                        <div className="flex-1 min-w-0">
-                          <label 
-                            htmlFor={`daily-${task.id}`}
-                            className={`cursor-pointer text-sm font-bold select-none ${task.tColor} ${isChecked ? 'line-through opacity-50' : 'hover:opacity-80 transition-opacity'}`}
-                          >
-                            <span>{task.title} ({task.mins}m)</span>
-                          </label>
-                          <div className={`mt-1.5 bg-background border border-border p-2 rounded-md text-xs border-l-2 ${task.bColor} transition-opacity ${isChecked ? 'opacity-50' : ''}`}>
-                            <span className="font-semibold text-foreground block md:inline">{task.tt[0]}</span>
-                            <span className="text-muted-foreground md:ml-1 block md:inline">{task.tt[1]}</span>
-                          </div>
-                          <div className={`text-[10px] text-muted-foreground mt-1.5 leading-tight transition-opacity ${isChecked ? 'opacity-40' : ''}`}>
-                            {task.desc}
-                          </div>
-                        </div>
-                      </div>
-                    );
-                  })
-                  )}
-
-                  <div className="pt-6 mt-2">
-                    <Button 
-                      className={`w-full h-12 font-bold tracking-wide transition-all ${schedule.lastStudyDate === todayDateStr ? 'bg-zinc-800 text-zinc-400 hover:bg-zinc-800' : 'bg-primary hover:bg-primary/90 text-primary-foreground shadow-[0_0_15px_rgba(var(--primary),0.3)]'}`}
-                      onClick={() => schedule.completeDay()}
-                      disabled={schedule.lastStudyDate === todayDateStr}
-                    >
-                      {schedule.lastStudyDate === todayDateStr ? (
-                        <>
-                          <CheckCircle className="w-4 h-4 mr-2" /> Day Complete! Sequence saved.
-                        </>
-                      ) : (
-                        schedule.lowEnergyMode ? "Mark Rest Day Complete (+1 Streak)" : "Mark Day Complete & Advance Queue"
-                      )}
-                    </Button>
-                  </div>
-                </CardContent>
-              </Card>
-
-              <Card className="bg-amber-500/10 border-amber-500/20">
-                <CardContent className="p-4 flex gap-4 items-start">
-                  <AlertTriangle className="w-5 h-5 text-amber-500 shrink-0 mt-0.5" />
-                  <div>
-                    <div className="text-sm font-bold text-amber-500">Key Rule</div>
-                    <div className="text-xs text-muted-foreground mt-1">Never skip the GA block. Even on hard subject days. GA is the base lock for both 620-safe and 700-push outcomes.</div>
-                  </div>
-                </CardContent>
-              </Card>
-            </div>
-          </div>
-        </TabsContent>
-
-        <TabsContent value="subjects" className="space-y-6">
-          <div className="mb-4">
-            <h2 className="text-xl font-bold flex items-center gap-3 border-l-4 border-primary pl-3">Subject Priority Map</h2>
-            <p className="text-sm text-muted-foreground mt-2">Ordered by predicted 2027 weightage × confidence score. Use this map to secure 620-safe first, then push 700 via high-confidence 2-mark topics.</p>
-          </div>
-          
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-            {subjects.map((s, i) => (
-              <Card key={i} className="bg-card">
-                <CardContent className="p-4 flex gap-4">
-                  <div className="font-mono text-2xl font-bold opacity-10 pt-1 shrink-0">
-                    {String(i+1).padStart(2,'0')}
-                  </div>
-                  <div className="flex-1 min-w-0">
-                    <div className="font-bold text-sm text-foreground truncate" title={s.name}>{s.name}</div>
-                    <div className="flex flex-wrap gap-1.5 mt-2 mb-3">
-                      <Badge variant="outline" className={`font-mono text-[9px] ${s.tc}`}>
-                        {['','🔴 T1 Must','🟠 T2 High','🟡 T3 Select','🟢 T4 Light'][s.tier]}
-                      </Badge>
-                      <Badge variant="outline" className="font-mono text-[9px] text-amber-400 border-amber-400/30 bg-amber-400/10">
-                        {s.qs} Qs
-                      </Badge>
-                      <Badge variant="outline" className="font-mono text-[9px] text-muted-foreground border-border bg-sidebar">
-                        {s.phase}
-                      </Badge>
-                    </div>
-                    <div className="flex items-center gap-2 mb-3">
-                      <Progress value={(s.qs / 11) * 100} className="h-1.5 bg-border/50" />
-                      <span className={`font-mono text-[10px] w-8 text-right text-${s.color.replace('bg-','')}`}>{s.qs}Q</span>
-                    </div>
-                    <div className="text-[11px] text-muted-foreground leading-relaxed line-clamp-2" title={s.topics}>
-                      {s.topics}
-                    </div>
-                  </div>
-                </CardContent>
-              </Card>
-            ))}
-          </div>
-        </TabsContent>
-
-        <TabsContent value="milestones" className="space-y-6">
-          <div className="mb-6 flex flex-col md:flex-row md:items-center justify-between gap-4">
-            <div>
-              <h2 className="text-xl font-bold flex items-center gap-3 border-l-4 border-primary pl-3">Milestone Timeline</h2>
-              <p className="text-sm text-muted-foreground mt-2">Check off achievements as you go. Progress is saved locally in your browser across both 620-safe and 700-push milestones.</p>
-            </div>
-            <div className="bg-sidebar px-4 py-2 rounded-lg border border-border flex items-center gap-3">
-              <span className="text-sm font-medium text-foreground">Overall Goal</span>
-              <span className="text-sm font-bold text-primary">
-                {Object.values(checkedMilestones).reduce((acc, curr) => acc + Object.values(curr).filter(Boolean).length, 0)} / {milestonesData.reduce((acc, curr) => acc + curr.items.length, 0)}
+          <div className="mt-5 space-y-1.5">
+            <div className="flex justify-between text-xs text-slate-300">
+              <span>@200 Saturation Progress ({masteryStats.pct.toFixed(1)}%)</span>
+              <span className="font-mono">
+                Target Frontier: 71.1% Q-Cov (max-Q) • {masteryStats.totalMarks.toFixed(2)} Expected Marks
+                ({v4Val ? `${v4Val.top200_marks_cov_recent_6p.toFixed(1)}` : "74.0"} actual avg on 2024–26)
               </span>
             </div>
+            <Progress value={masteryStats.pct} className="h-2 bg-white/10" indicatorClassName="bg-emerald-400" />
           </div>
+        </CardContent>
+      </Card>
 
-          <div className="relative pl-4 md:pl-8 border-l-2 border-border space-y-8 pb-8">
-            {milestonesData.map((m) => {
-              const checkedCount = m.items.filter((_, i) => checkedMilestones[m.id]?.[i]).length;
-              const isFullyDone = checkedCount === m.items.length;
-              
-              return (
-                <div key={m.id} className={`relative bg-card border ${isFullyDone ? 'border-primary/50' : 'border-border'} rounded-xl p-5 hover:border-primary/50 transition-colors`}>
-                  <div className={`absolute -left-[23px] md:-left-[39px] top-6 w-3 h-3 rounded-full border-2 ${isFullyDone ? 'bg-primary border-primary shadow-[0_0_8px_rgba(var(--primary),0.8)]' : m.type === 'active' ? 'bg-amber-500 border-amber-500 shadow-[0_0_8px_rgba(245,158,11,0.8)]' : 'bg-background border-border'}`}></div>
-                  
-                  <div className="flex flex-col md:flex-row md:items-start justify-between gap-4 mb-3">
-                    <div>
-                      <div className="font-mono text-[11px] text-muted-foreground mb-1 flex items-center gap-2">
-                        <CalendarDays className="w-3 h-3" /> {m.date}
-                      </div>
-                      <h3 className="font-bold text-sm text-foreground">{m.title}</h3>
-                    </div>
-                    <Badge variant="outline" className={`font-mono text-[10px] ${m.btc}`}>{m.badge}</Badge>
+      {/* MAIN TABS */}
+      <Tabs defaultValue="today" className="space-y-6">
+        <TabsList className="flex flex-wrap h-auto gap-1 bg-muted/60 p-1.5 rounded-xl">
+          <TabsTrigger value="today" className="gap-1.5 text-xs md:text-sm">
+            <Zap className="h-4 w-4 text-amber-500" /> TODAY&apos;S @200 SESSION
+          </TabsTrigger>
+          <TabsTrigger value="master" className="gap-1.5 text-xs md:text-sm">
+            <Target className="h-4 w-4 text-indigo-500" /> @200 MASTER LIST ({masteryStats.masteredCount}/200)
+          </TabsTrigger>
+          <TabsTrigger value="phases" className="gap-1.5 text-xs md:text-sm">
+            <Clock className="h-4 w-4 text-emerald-500" /> 6 PHASES
+          </TabsTrigger>
+          <TabsTrigger value="calendar" className="gap-1.5 text-xs md:text-sm">
+            <CalendarDays className="h-4 w-4 text-blue-500" /> 8-WEEK SPRINT
+          </TabsTrigger>
+          <TabsTrigger value="roi" className="gap-1.5 text-xs md:text-sm">
+            <TrendingUp className="h-4 w-4 text-purple-500" /> SUBJECT ROI MAP
+          </TabsTrigger>
+          <TabsTrigger value="strategy" className="gap-1.5 text-xs md:text-sm">
+            <Award className="h-4 w-4 text-rose-500" /> MILESTONES &amp; STRATEGY
+          </TabsTrigger>
+        </TabsList>
+
+        {/* ════════════════════════════════════════════════════════════════════════
+            TAB 1: TODAY'S @200 SESSION (DEFAULT)
+        ════════════════════════════════════════════════════════════════════════ */}
+        <TabsContent value="today" className="space-y-6">
+          {/* Day Controller Bar */}
+          <Card>
+            <CardContent className="pt-5 pb-5">
+              <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+                <div className="space-y-1">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <Badge variant="outline" className={currentPhaseObj.badgeClass}>
+                      Phase {currentPhaseObj.id}: {currentPhaseObj.title}
+                    </Badge>
+                    <span className="text-xs font-mono text-muted-foreground">
+                      {getDateForStudyDay(currentDay)}
+                    </span>
                   </div>
-                  
-                  <p className="text-xs text-muted-foreground mb-4">{m.desc}</p>
-                  
-                  <div className="flex flex-col gap-3">
-                    {m.items.map((item, iIndex) => {
-                      const isChecked = !!checkedMilestones[m.id]?.[iIndex];
-                      return (
-                        <div key={iIndex} className="flex items-start gap-3 group">
-                          <Checkbox 
-                            id={`${m.id}-${iIndex}`} 
-                            checked={isChecked}
-                            onCheckedChange={() => toggleCheck(m.id, iIndex)}
-                            className="data-[state=checked]:bg-primary data-[state=checked]:border-primary"
-                          />
-                          <label 
-                            htmlFor={`${m.id}-${iIndex}`} 
-                            className={`text-xs cursor-pointer select-none leading-tight transition-colors ${isChecked ? 'text-muted-foreground line-through opacity-70' : 'text-foreground group-hover:text-primary'}`}
-                          >
-                            {item}
-                          </label>
-                        </div>
-                      )
-                    })}
-                  </div>
+                  <h2 className="text-xl font-bold">
+                    Day {currentDay} of {TOTAL_STUDY_DAYS} —{" "}
+                    {currentDay <= 10
+                      ? `Tier 1 Queue (Ranks #${(currentDay - 1) * 4 + 1}–#${currentDay * 4})`
+                      : currentDay <= 42
+                      ? `Tier ${currentPhaseObj.id} Queue (Ranks #${40 + (currentDay - 11) * 5 + 1}–#${40 + (currentDay - 10) * 5})`
+                      : currentDay <= 50
+                      ? "Full Mock + Unchecked @200 Blitz"
+                      : `Final Formula Taper #${(currentDay - 51) * 20 + 1}–#${(currentDay - 50) * 20}`}
+                  </h2>
+                  <p className="text-xs text-muted-foreground">{currentPhaseObj.rule}</p>
                 </div>
-              )
-            })}
-          </div>
+
+                <div className="flex flex-wrap items-center gap-2">
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    onClick={() => setCurrentDay(currentDay - 1)}
+                    disabled={currentDay <= 1}
+                  >
+                    <ChevronLeft className="h-4 w-4" /> Prev
+                  </Button>
+                  <Select value={String(currentDay)} onValueChange={(v) => setCurrentDay(parseInt(v, 10))}>
+                    <SelectTrigger className="w-[155px] h-9">
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent>
+                      {Array.from({ length: TOTAL_STUDY_DAYS }, (_, i) => i + 1).map((d) => (
+                        <SelectItem key={d} value={String(d)}>
+                          Day {d} • {getDateForStudyDay(d).replace(", 2026", "").replace(", 2027", "")}
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    onClick={() => setCurrentDay(currentDay + 1)}
+                    disabled={currentDay >= TOTAL_STUDY_DAYS}
+                  >
+                    Next <ChevronRight className="h-4 w-4" />
+                  </Button>
+                  <Button variant="ghost" size="sm" onClick={resetToDayOne} title="Jump back to Day 1 (Dec 14, 2026)">
+                    <RotateCcw className="h-3.5 w-3.5 mr-1" /> Day 1
+                  </Button>
+                </div>
+              </div>
+
+              {/* Action & Low Energy row */}
+              <div className="mt-4 pt-4 border-t flex flex-wrap items-center justify-between gap-4">
+                <div className="flex items-center gap-3">
+                  <Switch checked={lowEnergyMode} onCheckedChange={toggleLowEnergyMode} id="low-energy-toggle" />
+                  <label htmlFor="low-energy-toggle" className="text-sm cursor-pointer">
+                    <span className="font-medium">Low Energy Mode (50% duration)</span>
+                    <span className="text-xs text-muted-foreground block">
+                      Total planned focus today: <strong className="font-mono text-foreground">{totalDailyMins} mins</strong> ({(totalDailyMins / 60).toFixed(1)}h)
+                    </span>
+                  </label>
+                </div>
+
+                <Button onClick={handleCompleteToday} className="gap-2 bg-emerald-600 hover:bg-emerald-500 text-white">
+                  <CheckCircle2 className="h-4 w-4" />
+                  {todayAllDone && currentDay < TOTAL_STUDY_DAYS
+                    ? "Session Complete — Advance Day"
+                    : "Mark Session Done & Advance Day"}
+                </Button>
+              </div>
+            </CardContent>
+          </Card>
+
+          {/* Today's Assigned v4 Micro-Topics */}
+          <Card>
+            <CardHeader className="pb-3">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div>
+                  <CardTitle className="text-lg flex items-center gap-2">
+                    <Target className="h-5 w-5 text-indigo-600" />
+                    Today&apos;s Assigned v4 Atomic Micro-Topics ({dayMicroTopics.length})
+                  </CardTitle>
+                  <CardDescription>
+                    Check each micro-topic off once concept notes + PYQs are complete. All progress syncs with the @200 Master List.
+                  </CardDescription>
+                </div>
+                <Badge variant="secondary" className="font-mono text-xs">
+                  Day Worth:{" "}
+                  {dayMicroTopics.reduce((acc, m) => acc + (m.expected_marks ?? 0), 0).toFixed(2)} Expected Marks
+                </Badge>
+              </div>
+            </CardHeader>
+            <CardContent className="space-y-3">
+              {dayMicroTopics.map((m, idx) => {
+                const rank = m.rank ?? idx + 1;
+                const key = getMtKey(m, idx);
+                const done = masteredMtIds.has(key);
+                const pyqs = getQuestionsByMicroTopic(m.subject, m.topic, m.micro_topic);
+                const practiceUrl = `/practice?subject=${encodeURIComponent(m.subject)}&topic=${encodeURIComponent(m.topic)}&microTopic=${encodeURIComponent(m.micro_topic)}`;
+
+                return (
+                  <div
+                    key={key}
+                    className={cn(
+                      "flex flex-col md:flex-row md:items-center justify-between gap-3 p-4 rounded-xl border transition-all",
+                      done ? "bg-emerald-50/60 border-emerald-300/60" : "bg-card hover:border-indigo-300/60"
+                    )}
+                  >
+                    <div className="flex items-start gap-3 flex-1 min-w-0">
+                      <Checkbox
+                        checked={done}
+                        onCheckedChange={() => toggleMasteredMt(key)}
+                        className="mt-1"
+                      />
+                      <div className="min-w-0 flex-1 space-y-1">
+                        <div className="flex flex-wrap items-center gap-1.5">
+                          <Badge className={cn("font-mono text-[10px]", rank <= 40 ? "bg-emerald-600" : rank <= 100 ? "bg-blue-600" : "bg-indigo-600")}>
+                            Rank #{rank}
+                          </Badge>
+                          <Badge variant="outline" className="text-[10px]">
+                            {subjectIcons[m.subject]} {formatShortSubject(m.subject)}
+                          </Badge>
+                          <span className="text-xs text-muted-foreground truncate">{m.topic}</span>
+                        </div>
+                        <p className={cn("font-semibold text-sm md:text-base", done && "line-through text-muted-foreground")}>
+                          {m.micro_topic}
+                        </p>
+                        <div className="flex flex-wrap items-center gap-3 text-xs text-muted-foreground font-mono">
+                          <span className="text-indigo-700 font-bold">
+                            E[Marks]: {(m.expected_marks ?? 0).toFixed(2)}m
+                          </span>
+                          <span>Shift Prob: {(m.p_my_shift ?? m.confidence).toFixed(1)}%</span>
+                          {m.p_either_shift !== undefined && <span>Either: {m.p_either_shift.toFixed(1)}%</span>}
+                          <span>
+                            MCQ {m.pct_mcq ?? 0}% • MSQ {m.pct_msq ?? 0}% • NAT {m.pct_nat ?? 0}%
+                          </span>
+                          <span>PYQs: {pyqs.length}</span>
+                        </div>
+                      </div>
+                    </div>
+
+                    <div className="flex items-center gap-2 flex-shrink-0">
+                      <Link to={practiceUrl}>
+                        <Button size="sm" variant={pyqs.length > 0 ? "default" : "outline"} className="gap-1.5 text-xs">
+                          <BookOpen className="h-3.5 w-3.5" />
+                          Practice {pyqs.length > 0 ? `${pyqs.length} PYQs` : "Topic"}
+                          <ArrowRight className="h-3.5 w-3.5" />
+                        </Button>
+                      </Link>
+                    </div>
+                  </div>
+                );
+              })}
+            </CardContent>
+          </Card>
+
+          {/* 5 Daily Study Time Blocks + Sliders */}
+          <Card>
+            <CardHeader className="pb-3">
+              <CardTitle className="text-base flex items-center gap-2">
+                <Clock className="h-4 w-4 text-primary" />
+                Daily Time Blocks ({totalDailyMins} mins{lowEnergyMode ? " — Low Energy 50%" : ""})
+              </CardTitle>
+            </CardHeader>
+            <CardContent className="grid md:grid-cols-5 gap-4">
+              {[
+                { label: "1. Warm-Up Recall", val: minsWarmup, set: setMinsWarmup, max: 60, desc: "Yesterday's @200 formulas from memory" },
+                { label: "2. Core @200 Deep Work", val: minsCore, set: setMinsCore, max: 240, desc: "Study today's top-ranked atomic MTs" },
+                { label: "3. Daily GA Lock", val: minsGa, set: setMinsGa, max: 60, desc: "Timed Verbal + Quant to hold 13+/15" },
+                { label: "4. @200 PYQ Sprint", val: minsPyq, set: setMinsPyq, max: 180, desc: "Solve exact 2011–2026 matched PYQs" },
+                { label: "5. Mistake & NAT Log", val: minsFormula, set: setMinsFormula, max: 90, desc: "Log errors & edge-case traps" },
+              ].map((blk) => (
+                <div key={blk.label} className="p-3 rounded-lg border bg-muted/20 space-y-2">
+                  <div className="flex justify-between items-center text-xs font-semibold">
+                    <span>{blk.label}</span>
+                    <span className="font-mono text-primary">{Math.round(blk.val * scaleFactor)}m</span>
+                  </div>
+                  <p className="text-[11px] text-muted-foreground min-h-[32px]">{blk.desc}</p>
+                  <Slider
+                    value={[blk.val]}
+                    min={10}
+                    max={blk.max}
+                    step={5}
+                    onValueChange={([v]) => blk.set(v)}
+                  />
+                </div>
+              ))}
+            </CardContent>
+          </Card>
         </TabsContent>
 
-        <TabsContent value="strategy" className="space-y-6">
-          <div className="mb-4">
-            <h2 className="text-xl font-bold flex items-center gap-3 border-l-4 border-primary pl-3">Exam Strategy & Tips</h2>
-            <p className="text-sm text-muted-foreground mt-2">Based on model predictions, calibration analysis, and GATE exam patterns.</p>
-          </div>
-
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-            {[
-              { icon: Target, title: 'DUAL ROADMAP: 620 SAFE / 700 PUSH', text: '620-safe track: 60–63 raw marks with strong GA + NAT discipline. 700-push track: 63–68 raw marks with higher 2-mark conversion in OS/Algo/Math. Treat 60 as floor, 68 as stretch.', color: 'text-primary', bg: 'bg-primary/10' },
-              { icon: TrendingUp, title: 'Linear Algebra is Your Secret Weapon', text: 'Recent average jumped 2.88→4.33 Qs (Rising↑ 80.3%). Predicted 1.01 Qs at 80.3% conf. This single topic could swing 6–8 marks. Priority #1 in Phase 1.', color: 'text-emerald-500', bg: 'bg-emerald-500/10' },
-              { icon: Target, title: 'NAT-First Exam Strategy', text: 'Exam order: GA first (15 marks locked) → ALL NATs (0 negative marking, pure +EV) → 2-mark MCQs (eliminate 2 options: -2/3 → +2 gamble) → 1-mark MCQs last (-1/3 penalty).', color: 'text-blue-500', bg: 'bg-blue-500/10' },
-              { icon: AlertTriangle, title: 'Calibration Inversion Insight', text: 'Section 4: Topics in 65–80% confidence band have HIGHER real accuracy (80–87%) vs 80%+ band. The 30 high-conf topics (>75%) are calibration sweet spot — trust them more than raw %.', color: 'text-amber-500', bg: 'bg-amber-500/10' },
-              { icon: TrendingUp, title: '6 Rising Trend Topics', text: 'Linear Algebra↑, Probability↑, MST↑, Normalization↑, Boolean Algebra↑, SDT↑. These 6 show increasing question counts. Prepare as 2-mark sources. Combined potential: 8–12 marks.', color: 'text-emerald-500', bg: 'bg-emerald-500/10' },
-              { icon: TrendingUp, title: '2 Declining Trend Topics', text: 'Sorting (75.3% ↓) and Verbal Ability (75.5% ↓). Don\'t skip — still >75% conf and in top 30. But invest less time. Sorting: 1 day/phase. Verbal: daily 5min only.', color: 'text-rose-500', bg: 'bg-rose-500/10' },
-              { icon: CheckCircle2, title: 'GA = 13+/15. Non-Negotiable.', text: 'Model predicted 11 Qs vs 10 actual (Sec 5). 15 mins daily × 339 days = ~85 hours invested. GA = 15 marks at easiest difficulty. Best marks-per-hour in entire paper.', color: 'text-primary', bg: 'bg-primary/10' },
-              { icon: BookOpen, title: 'Asymptotic Analysis: 83.8% #1', text: 'HIGHEST confidence topic in entire 1606-question model. Predicted 0.43 Qs (stable). Master Theorem, recurrences, Akra-Bazzi. Section 6 rank #1. Guaranteed marks.', color: 'text-blue-500', bg: 'bg-blue-500/10' },
-              { icon: RefreshCw, title: 'Spaced Repetition Schedule', text: 'Tier 1 (Engg Math, DS): every 2 weeks. Tier 2 (OS, CO, Algo): every 3 weeks. Tier 3 (ToC, CN, DBs): every 4 weeks. Tier 4 (DL, CD, Prog): as needed. Blocks forgetting decay.', color: 'text-purple-500', bg: 'bg-purple-500/10' },
-              { icon: Brain, title: 'Phase 5: Where Ranks Are Made', text: 'Dec–Jan: 3 mocks/week × 8 weeks = 24 mocks. Error analysis after EVERY mock. Categorise errors: concept vs calculation vs silly. Target trajectory: 52→56→60→63+ marks.', color: 'text-rose-500', bg: 'bg-rose-500/10' },
-              { icon: AlertTriangle, title: 'DS Volatility Warning', text: 'Section 3: DS has highest prediction error (most volatile). 7 predicted Qs at 71.5% avg conf. Don\'t over-rely on count — focus on conceptual mastery. BSTs (79.5%) is anchor topic.', color: 'text-amber-500', bg: 'bg-amber-500/10' },
-              { icon: Target, title: 'Negative Marking Rules', text: 'MCQ (1-mark): −1/3 per wrong. MCQ (2-mark): −2/3 per wrong. NAT: 0 penalty ever. Strategy: attempt ALL NATs always. MCQs: only attempt if you can eliminate ≥2 options.', color: 'text-blue-500', bg: 'bg-blue-500/10' },
-            ].map((tip, i) => (
-              <Card key={i} className="bg-card">
-                <CardHeader className="pb-2">
-                  <div className={`p-2 w-fit rounded-lg ${tip.bg} mb-3`}>
-                    <tip.icon className={`w-5 h-5 ${tip.color}`} />
-                  </div>
-                  <CardTitle className="text-sm font-bold leading-snug">
-                    {tip.title}
+        {/* ════════════════════════════════════════════════════════════════════════
+            TAB 2: @200 MASTER LIST
+        ════════════════════════════════════════════════════════════════════════ */}
+        <TabsContent value="master" className="space-y-4">
+          <Card>
+            <CardHeader className="pb-3">
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                <div>
+                  <CardTitle className="text-lg flex items-center gap-2">
+                    <Target className="h-5 w-5 text-indigo-600" />
+                    Top 200 v4 Atomic Micro-Topics (@200 Saturation Frontier)
                   </CardTitle>
+                  <CardDescription>
+                    Ranked strictly by 2027 Expected Marks contribution. Checking items off tracks exact expected marks locked.
+                  </CardDescription>
+                </div>
+                <div className="flex items-center gap-2">
+                  <Badge variant="outline" className="font-mono">
+                    {masteryStats.masteredCount}/200 Done
+                  </Badge>
+                  <Badge className="bg-emerald-600 font-mono">
+                    {masteryStats.lockedMarks.toFixed(2)} / {masteryStats.totalMarks.toFixed(2)} Marks
+                  </Badge>
+                </div>
+              </div>
+            </CardHeader>
+            <CardContent className="space-y-4">
+              {/* Filters */}
+              <div className="flex flex-wrap gap-3 items-end">
+                <div className="flex-1 min-w-[200px]">
+                  <label className="text-xs text-muted-foreground mb-1 block">Search</label>
+                  <div className="relative">
+                    <Search className="absolute left-2.5 top-2.5 h-4 w-4 text-muted-foreground" />
+                    <Input
+                      value={masterSearch}
+                      onChange={(e) => setMasterSearch(e.target.value)}
+                      placeholder="Filter rank, micro-topic, skill group..."
+                      className="pl-9 h-9"
+                    />
+                  </div>
+                </div>
+                <div className="w-44">
+                  <label className="text-xs text-muted-foreground mb-1 block">Tier Band</label>
+                  <Select value={masterBand} onValueChange={(v) => setMasterBand(v as typeof masterBand)}>
+                    <SelectTrigger className="h-9"><SelectValue /></SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="all">All @200 (1–200)</SelectItem>
+                      <SelectItem value="t1">Tier 1 (#1–#40)</SelectItem>
+                      <SelectItem value="t2">Tier 2 (#41–#100)</SelectItem>
+                      <SelectItem value="t3">Tier 3 (#101–#150)</SelectItem>
+                      <SelectItem value="t4">Tier 4A (#151–#200)</SelectItem>
+                    </SelectContent>
+                  </Select>
+                </div>
+                <div className="w-48">
+                  <label className="text-xs text-muted-foreground mb-1 block">Subject</label>
+                  <Select value={masterSubject} onValueChange={setMasterSubject}>
+                    <SelectTrigger className="h-9"><SelectValue /></SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="all">All 12 Subjects</SelectItem>
+                      {allSubjects.map((s) => (
+                        <SelectItem key={s} value={s}>{subjectIcons[s]} {formatShortSubject(s)}</SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                </div>
+                <div className="w-36">
+                  <label className="text-xs text-muted-foreground mb-1 block">Status</label>
+                  <Select value={masterStatus} onValueChange={(v) => setMasterStatus(v as typeof masterStatus)}>
+                    <SelectTrigger className="h-9"><SelectValue /></SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="all">All</SelectItem>
+                      <SelectItem value="remaining">Remaining</SelectItem>
+                      <SelectItem value="mastered">Mastered</SelectItem>
+                    </SelectContent>
+                  </Select>
+                </div>
+              </div>
+
+              <p className="text-xs text-muted-foreground">
+                Showing <strong>{filteredMasterList.length}</strong> of 200 @200 micro-topics
+              </p>
+
+              {/* Master Table/List */}
+              <div className="space-y-2 max-h-[650px] overflow-y-auto pr-1">
+                {filteredMasterList.map(({ m, key, rank }) => {
+                  const done = masteredMtIds.has(key);
+                  const assignedDay = getAssignedDayForRank(rank);
+                  const practiceUrl = `/practice?subject=${encodeURIComponent(m.subject)}&topic=${encodeURIComponent(m.topic)}&microTopic=${encodeURIComponent(m.micro_topic)}`;
+
+                  return (
+                    <div
+                      key={key}
+                      className={cn(
+                        "flex flex-col sm:flex-row sm:items-center justify-between gap-2 p-3 rounded-lg border text-sm transition-colors",
+                        done ? "bg-emerald-50/50 border-emerald-300/60" : "bg-card hover:bg-muted/30"
+                      )}
+                    >
+                      <div className="flex items-start gap-3 min-w-0 flex-1">
+                        <Checkbox checked={done} onCheckedChange={() => toggleMasteredMt(key)} className="mt-0.5" />
+                        <div className="min-w-0 flex-1">
+                          <div className="flex flex-wrap items-center gap-1.5">
+                            <span className="font-mono text-xs font-bold px-1.5 py-0.5 rounded bg-indigo-100 text-indigo-800">
+                              #{rank}
+                            </span>
+                            <Badge variant="outline" className="text-[10px]">
+                              Day {assignedDay} • {getDateForStudyDay(assignedDay).replace(", 2026", "").replace(", 2027", "")}
+                            </Badge>
+                            <span className="text-[11px] text-muted-foreground">
+                              {subjectIcons[m.subject]} {formatShortSubject(m.subject)} › {m.topic}
+                            </span>
+                          </div>
+                          <p className={cn("font-medium mt-1 truncate", done && "line-through text-muted-foreground")} title={m.micro_topic}>
+                            {m.micro_topic}
+                          </p>
+                        </div>
+                      </div>
+
+                      <div className="flex items-center gap-3 flex-shrink-0 pl-7 sm:pl-0">
+                        <div className="text-right font-mono text-xs">
+                          <span className="font-bold text-indigo-700">{(m.expected_marks ?? 0).toFixed(2)}m</span>
+                          <span className="text-muted-foreground ml-1.5">({(m.p_my_shift ?? m.confidence).toFixed(1)}%)</span>
+                        </div>
+                        <Link to={practiceUrl}>
+                          <Button variant="outline" size="sm" className="h-7 text-xs">
+                            Practice
+                          </Button>
+                        </Link>
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            </CardContent>
+          </Card>
+        </TabsContent>
+
+        {/* ════════════════════════════════════════════════════════════════════════
+            TAB 3: 6 PHASES
+        ════════════════════════════════════════════════════════════════════════ */}
+        <TabsContent value="phases" className="space-y-4">
+          <div className="grid md:grid-cols-2 lg:grid-cols-3 gap-4">
+            {PHASES.map((p) => (
+              <Card key={p.id} className={cn("border-t-4", p.color)}>
+                <CardHeader className="pb-2">
+                  <div className="flex items-center justify-between gap-2">
+                    <Badge variant="outline" className={p.badgeClass}>Phase {p.id} • {p.dayRange}</Badge>
+                    <span className="text-xs font-mono text-muted-foreground">{p.dates}</span>
+                  </div>
+                  <CardTitle className="text-lg pt-1">{p.title}</CardTitle>
+                  <CardDescription className="font-mono text-xs">
+                    {p.band} • {p.mtRange} • {p.pace}
+                  </CardDescription>
                 </CardHeader>
-                <CardContent>
-                  <p className="text-xs text-muted-foreground leading-relaxed">
-                    {tip.text}
+                <CardContent className="space-y-3 text-sm">
+                  <div className="p-2.5 rounded-lg bg-muted/40 font-mono text-xs font-semibold text-primary">
+                    🎯 {p.marksMilestone}
+                  </div>
+                  <p className="text-xs text-muted-foreground leading-relaxed">{p.focus}</p>
+                  <p className="text-xs border-l-2 border-primary/50 pl-2.5 italic text-foreground/80">
+                    Rule: {p.rule}
                   </p>
                 </CardContent>
               </Card>
@@ -766,6 +826,177 @@ export default function Roadmap() {
           </div>
         </TabsContent>
 
+        {/* ════════════════════════════════════════════════════════════════════════
+            TAB 4: 8-WEEK SPRINT CALENDAR (DEC 14 – FEB 7)
+        ════════════════════════════════════════════════════════════════════════ */}
+        <TabsContent value="calendar" className="space-y-4">
+          <Card>
+            <CardHeader>
+              <CardTitle className="text-lg flex items-center gap-2">
+                <CalendarDays className="h-5 w-5 text-blue-600" />
+                8-Week Countdown Calendar (Dec 14, 2026 → Feb 7, 2027)
+              </CardTitle>
+              <CardDescription>
+                Each week converts daily 4–5 micro-topic quotas into predictable marks milestones.
+              </CardDescription>
+            </CardHeader>
+            <CardContent className="grid sm:grid-cols-2 lg:grid-cols-4 gap-4">
+              {WEEKLY_SPRINTS.map((w) => (
+                <div key={w.week} className="p-4 rounded-xl border bg-card space-y-2">
+                  <div className="flex items-center justify-between">
+                    <Badge variant="secondary" className="font-mono">{w.week}</Badge>
+                    <span className="text-[11px] font-mono text-muted-foreground">{w.days}</span>
+                  </div>
+                  <p className="text-xs font-semibold text-primary">{w.dates}</p>
+                  <p className="text-sm font-bold">{w.ranks}</p>
+                  <p className="text-xs text-muted-foreground leading-relaxed">{w.goal}</p>
+                </div>
+              ))}
+            </CardContent>
+          </Card>
+        </TabsContent>
+
+        {/* ════════════════════════════════════════════════════════════════════════
+            TAB 5: 12-SUBJECT v4 ROI MAP
+        ════════════════════════════════════════════════════════════════════════ */}
+        <TabsContent value="roi" className="space-y-4">
+          <Card>
+            <CardHeader>
+              <CardTitle className="text-lg flex items-center gap-2">
+                <Brain className="h-5 w-5 text-purple-600" />
+                12 Active Subjects — v4 Expected Weightage vs @200 Allocation
+              </CardTitle>
+              <CardDescription>
+                Exact 2027 conservation weights (10 GA = 15.0 Marks + 55 CS = 85.0 Marks = 100.0 Marks) and how many @200 MTs live in each subject.
+              </CardDescription>
+            </CardHeader>
+            <CardContent className="grid md:grid-cols-2 lg:grid-cols-3 gap-4">
+              {subjectSummaries.map((s) => (
+                <div key={s.subject} className="p-4 rounded-xl border bg-card space-y-2.5">
+                  <div className="flex items-start justify-between gap-2">
+                    <div className="min-w-0">
+                      <p className="font-bold text-sm truncate" title={s.subject}>
+                        {subjectIcons[s.subject]} {s.subject}
+                      </p>
+                      <p className="text-[11px] text-muted-foreground font-mono">
+                        {s.section} • {s.n_micro_topics} active MTs
+                      </p>
+                    </div>
+                    <Badge className="font-mono text-xs bg-indigo-600">
+                      {s.expected_marks.toFixed(1)}M
+                    </Badge>
+                  </div>
+
+                  <div className="grid grid-cols-3 gap-2 text-center bg-muted/30 p-2 rounded-lg font-mono text-xs">
+                    <div>
+                      <p className="text-[10px] text-muted-foreground">Total E[Q]</p>
+                      <p className="font-bold">{s.expected_questions.toFixed(1)}</p>
+                    </div>
+                    <div>
+                      <p className="text-[10px] text-muted-foreground">@200 MTs</p>
+                      <p className="font-bold text-indigo-700">{s.top200_count}</p>
+                    </div>
+                    <div>
+                      <p className="text-[10px] text-muted-foreground">@200 Marks</p>
+                      <p className="font-bold text-emerald-700">{s.top200_expected_marks.toFixed(1)}m</p>
+                    </div>
+                  </div>
+
+                  <div className="space-y-1">
+                    {s.top_micro_topics.slice(0, 2).map((tm, i) => (
+                      <p key={i} className="text-[11px] text-muted-foreground truncate" title={tm}>
+                        • {tm}
+                      </p>
+                    ))}
+                  </div>
+
+                  <Link to={`/practice?subject=${encodeURIComponent(s.subject)}`}>
+                    <Button variant="outline" size="sm" className="w-full h-7 text-xs mt-1">
+                      Practice {formatShortSubject(s.subject)} PYQs →
+                    </Button>
+                  </Link>
+                </div>
+              ))}
+            </CardContent>
+          </Card>
+        </TabsContent>
+
+        {/* ════════════════════════════════════════════════════════════════════════
+            TAB 6: MILESTONES & v4 STRATEGY
+        ════════════════════════════════════════════════════════════════════════ */}
+        <TabsContent value="strategy" className="space-y-6">
+          <Card>
+            <CardHeader>
+              <CardTitle className="text-lg flex items-center gap-2">
+                <Award className="h-5 w-5 text-rose-500" />
+                Checkpoints (Dec 14, 2026 → Feb 7, 2027)
+              </CardTitle>
+            </CardHeader>
+            <CardContent className="space-y-3">
+              {MILESTONE_CHECKPOINTS.map((m) => (
+                <div
+                  key={m.id}
+                  className={cn(
+                    "flex items-start gap-3 p-3.5 rounded-xl border",
+                    checkedMilestones[m.id] ? "bg-emerald-50/50 border-emerald-300/60" : "bg-card"
+                  )}
+                >
+                  <Checkbox
+                    checked={!!checkedMilestones[m.id]}
+                    onCheckedChange={() => toggleMilestone(m.id)}
+                    className="mt-1"
+                  />
+                  <div className="flex-1">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <p className={cn("font-bold text-sm", checkedMilestones[m.id] && "line-through text-muted-foreground")}>
+                        {m.title}
+                      </p>
+                      <Badge variant="outline" className="font-mono text-[10px]">
+                        {m.date}
+                      </Badge>
+                    </div>
+                    <p className="text-xs text-muted-foreground mt-1">{m.desc}</p>
+                    <p className="text-xs font-mono font-semibold text-indigo-700 mt-1">{m.target}</p>
+                  </div>
+                </div>
+              ))}
+            </CardContent>
+          </Card>
+
+          <Card className="border-primary/20 bg-primary/5">
+            <CardHeader>
+              <CardTitle className="text-base flex items-center gap-2">
+                <Shield className="h-5 w-5 text-primary" />
+                Why @200 Is the Mathematical Peak (v4 Walk-Forward Proof)
+              </CardTitle>
+            </CardHeader>
+            <CardContent className="grid md:grid-cols-2 gap-4 text-xs text-muted-foreground leading-relaxed">
+              <div className="space-y-2 bg-card p-4 rounded-xl border">
+                <p className="font-bold text-foreground">Zero-Leakage v4 Empirical Performance</p>
+                <p>
+                  Across 17 zero-leakage expanding-window holdout papers (2016–2026), v4 achieves{" "}
+                  <strong>ECE = {v4Val ? `${v4Val.ece_pct_17p.toFixed(2)}%` : "0.70%"}</strong> and beats v3 on{" "}
+                  <strong>{v4Val?.bern_nll_wins_vs_v3 ?? 15}/{v4Val?.bern_nll_n_papers ?? 17} papers</strong> (paired t p ={" "}
+                  {v4Val?.bern_nll_p_value?.toFixed(4) ?? "0.0021"}).
+                </p>
+                <p>
+                  On the most recent 6 papers (2024–2026), studying just <strong>@200</strong> (40.3% of the 496-MT syllabus)
+                  delivered an actual average of <strong>{v4Val?.top200_marks_cov_recent_6p?.toFixed(1) ?? "74.0"} / 100 marks</strong> —
+                  reaching 94%–102.5% of the theoretical hindsight ceiling!
+                </p>
+              </div>
+              <div className="space-y-2 bg-card p-4 rounded-xl border">
+                <p className="font-bold text-foreground">Exam-Day Attempt Protocol (Feb 7, 2027)</p>
+                <p>
+                  1. <strong>GA First (Minutes 0–22):</strong> Secure 13–14 / 15 marks before fatigue hits.<br />
+                  2. <strong>NATs (Zero Negative Marking):</strong> Attempt every calculable NAT on @200 topics (Recursion, Pipeline CPI, Cache sizing, IPv4).<br />
+                  3. <strong>2-Mark MCQs &amp; MSQs:</strong> Verify all subset conditions cleanly; avoid blind guesses (-0.66 penalty).<br />
+                  4. <strong>1-Mark Quick Pass:</strong> Sweep definitions (Lexical phases, Normalization, Boolean identities).
+                </p>
+              </div>
+            </CardContent>
+          </Card>
+        </TabsContent>
       </Tabs>
     </div>
   );

@@ -1,4 +1,4 @@
-import { useState, useMemo } from "react";
+import { useState, useMemo, Fragment } from "react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Progress } from "@/components/ui/progress";
@@ -20,12 +20,13 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import {
+  GATE_DATA,
   getAllMicroTopicPredictions,
   getAllSubjects,
   subjectIcons,
-  subjectColors,
   MicroTopicPrediction,
   getQuestionsByMicroTopic,
+  getV4Validation,
 } from "@/data/gateData";
 import {
   Microscope,
@@ -49,25 +50,46 @@ import {
 import { cn } from "@/lib/utils";
 import { Link } from "react-router-dom";
 
+const formatShortSubject = (subj: string): string => {
+  if (subj === "Computer Organization and Architecture") return "COA";
+  if (subj === "Programming and Data Structures") return "Prog & DS";
+  if (subj === "Theory of Computation") return "TOC";
+  if (subj === "Engineering Mathematics") return "Engg Math";
+  if (subj === "Discrete Mathematics") return "Discrete Math";
+  if (subj === "General Aptitude") return "GA";
+  return subj.replace("Computer ", "").replace("Operating ", "Op ");
+};
+
 /**
- * Dedicated Micro-Topics Analysis Page
- * Shows granular sub-topic predictions with rich filtering, search, and analytics
+ * Dedicated Micro-Topics Analysis Page (v4 Atomic Micro-Topics)
+ * Shows granular v4 predictions (496 active atomic micro-topics, @200 Study Target)
  */
 const MicroTopics = () => {
   const [selectedSubject, setSelectedSubject] = useState<string | undefined>();
   const [selectedTrend, setSelectedTrend] = useState<string | undefined>();
+  const [tierScope, setTierScope] = useState<"all" | "top200" | "tier1" | "top100">("all");
   const [searchQuery, setSearchQuery] = useState("");
-  const [sortBy, setSortBy] = useState<"confidence" | "predicted" | "recency" | "appearances">("confidence");
+  const [sortBy, setSortBy] = useState<"rank" | "confidence" | "predicted" | "recency" | "appearances">("rank");
   const [expandedRows, setExpandedRows] = useState<Set<string>>(new Set());
   const [viewMode, setViewMode] = useState<"table" | "cards">("table");
   const [confidenceFilter, setConfidenceFilter] = useState<"all" | "high" | "medium" | "low">("all");
 
   const subjects = getAllSubjects();
   const allMicroPredictions = useMemo(() => getAllMicroTopicPredictions(), []);
+  const v4Val = useMemo(() => getV4Validation(), []);
+  const milestones = GATE_DATA.meta.cumulative_yield_milestones || GATE_DATA.predictions_2027.meta.cumulative_yield_milestones;
 
   // Advanced filtering
   const filteredPredictions = useMemo(() => {
     let filtered = [...allMicroPredictions];
+
+    if (tierScope === "tier1") {
+      filtered = filtered.filter((m, idx) => (m.rank ?? idx + 1) <= 40);
+    } else if (tierScope === "top100") {
+      filtered = filtered.filter((m, idx) => (m.rank ?? idx + 1) <= 100);
+    } else if (tierScope === "top200") {
+      filtered = filtered.filter((m, idx) => m.in_top_200 || (m.rank ?? idx + 1) <= 200);
+    }
 
     if (selectedSubject) {
       filtered = filtered.filter((m) => m.subject === selectedSubject);
@@ -83,21 +105,24 @@ const MicroTopics = () => {
         (m) =>
           m.micro_topic.toLowerCase().includes(q) ||
           m.topic.toLowerCase().includes(q) ||
-          m.subject.toLowerCase().includes(q)
+          m.subject.toLowerCase().includes(q) ||
+          (m.skill_group || "").toLowerCase().includes(q)
       );
     }
 
     if (confidenceFilter !== "all") {
       filtered = filtered.filter((m) => {
-        if (confidenceFilter === "high") return m.confidence >= 70;
-        if (confidenceFilter === "medium") return m.confidence >= 40 && m.confidence < 70;
-        return m.confidence < 40;
+        if (confidenceFilter === "high") return m.confidence >= 40;
+        if (confidenceFilter === "medium") return m.confidence >= 20 && m.confidence < 40;
+        return m.confidence < 20;
       });
     }
 
     // Sort
     filtered.sort((a, b) => {
       switch (sortBy) {
+        case "rank":
+          return (a.rank ?? 9999) - (b.rank ?? 9999) || (b.expected_marks ?? 0) - (a.expected_marks ?? 0);
         case "predicted":
           return b.predicted_count - a.predicted_count;
         case "recency":
@@ -110,35 +135,45 @@ const MicroTopics = () => {
     });
 
     return filtered;
-  }, [allMicroPredictions, selectedSubject, selectedTrend, searchQuery, sortBy, confidenceFilter]);
+  }, [allMicroPredictions, tierScope, selectedSubject, selectedTrend, searchQuery, sortBy, confidenceFilter]);
 
   // Analytics
   const analytics = useMemo(() => {
     const all = allMicroPredictions;
     const bySubject: Record<string, MicroTopicPrediction[]> = {};
     const byTrend: Record<string, number> = { Rising: 0, Stable: 0, Declining: 0, Emerging: 0 };
-    
-    let highConf = 0;
+
+    let top200Marks = 0;
     let recentlySeen = 0;
 
-    all.forEach((m) => {
+    all.forEach((m, idx) => {
       if (!bySubject[m.subject]) bySubject[m.subject] = [];
       bySubject[m.subject].push(m);
       byTrend[m.trend] = (byTrend[m.trend] || 0) + 1;
-      if (m.confidence >= 70) highConf++;
-      if (m.last_seen >= 2025) recentlySeen++;
+      if (m.in_top_200 || (m.rank ?? idx + 1) <= 200) {
+        top200Marks += m.expected_marks ?? m.predicted_count * 1.54;
+      }
+      if (m.last_seen >= 2024) recentlySeen++;
     });
 
-    // Top micro-topics per subject (highest predicted_count)
+    // Top micro-topics per subject sorted by v4 rank / expected marks
     const topBySubject: Record<string, MicroTopicPrediction[]> = {};
     for (const [subj, micros] of Object.entries(bySubject)) {
       topBySubject[subj] = [...micros]
-        .sort((a, b) => b.predicted_count - a.predicted_count)
+        .sort((a, b) => (a.rank ?? 9999) - (b.rank ?? 9999) || (b.expected_marks ?? 0) - (a.expected_marks ?? 0))
         .slice(0, 3);
     }
 
-    return { total: all.length, bySubject, byTrend, highConf, recentlySeen, topBySubject };
-  }, [allMicroPredictions]);
+    return {
+      total: all.length,
+      bySubject,
+      byTrend,
+      top200Marks: milestones?.["200"]?.expected_marks_covered ?? Number(top200Marks.toFixed(2)),
+      top200QCov: milestones?.["200"]?.expected_q_cov_pct ?? 71.1,
+      recentlySeen,
+      topBySubject,
+    };
+  }, [allMicroPredictions, milestones]);
 
   const toggleExpand = (key: string) => {
     setExpandedRows((prev) => {
@@ -195,10 +230,10 @@ const MicroTopics = () => {
         <div>
           <h1 className="text-2xl font-bold flex items-center gap-2.5">
             <Microscope className="h-6 w-6 text-purple-600" />
-            Micro-Topic Analysis
+            v4 Atomic Micro-Topic Analysis
           </h1>
           <p className="text-muted-foreground text-sm mt-1">
-            Granular sub-topic predictions powered by weighted recency scoring (τ=3.0)
+            496 exact syllabus micro-topics powered by Multi-Resolution BMA + Pitman-Yor + Semantic Credibility
           </p>
         </div>
         <div className="flex gap-2">
@@ -227,11 +262,15 @@ const MicroTopics = () => {
           <div className="flex items-start gap-3">
             <Info className="h-5 w-5 text-purple-600 mt-0.5 flex-shrink-0" />
             <div>
-              <p className="text-sm font-medium text-purple-900">Weighted Recency Model (Backtested Winner)</p>
-              <p className="text-xs text-purple-700/70 mt-1 leading-relaxed">
-                Score = total_count × e<sup>−years_since/3.0</sup> • Backtested across 20 methods,
-                268 groups, 6 holdout years • MAE: 0.3069 (−3.5% vs baseline) •
-                {" "}{analytics.total} micro-topics analyzed across {Object.keys(analytics.bySubject).length} subjects
+              <p className="text-sm font-medium text-purple-900">
+                v4 Multi-Resolution BMA + Pitman-Yor + Semantic Credibility + Split-MoM
+              </p>
+              <p className="text-xs text-purple-700/80 mt-1 leading-relaxed">
+                {analytics.total} atomic micro-topics across {Object.keys(analytics.bySubject).length} subjects &amp; 201 skill groups •
+                Top 200 (@200 Target): {analytics.top200QCov.toFixed(1)}% Qs / {analytics.top200Marks.toFixed(2)} Expected Marks
+                ({v4Val ? `${v4Val.top200_marks_cov_recent_6p.toFixed(1)}` : "74.0"} actual avg on 2024–2026) •
+                Zero-leakage ECE: {v4Val ? `${v4Val.ece_pct_17p.toFixed(2)}%` : "0.70%"} •
+                Bernoulli NLL vs v3: p = {v4Val ? v4Val.bern_nll_p_value.toFixed(4) : "0.0021"}
               </p>
             </div>
           </div>
@@ -246,7 +285,19 @@ const MicroTopics = () => {
               <Microscope className="h-5 w-5 text-purple-500" />
               <div>
                 <p className="text-2xl font-bold font-mono">{analytics.total}</p>
-                <p className="text-[10px] text-muted-foreground uppercase tracking-wider font-bold">Micro-Topics</p>
+                <p className="text-[10px] text-muted-foreground uppercase tracking-wider font-bold">Atomic MTs</p>
+              </div>
+            </div>
+          </CardContent>
+        </Card>
+
+        <Card className="border-t-4 border-t-indigo-500">
+          <CardContent className="pt-5 pb-4">
+            <div className="flex items-center gap-3">
+              <Zap className="h-5 w-5 text-indigo-500" />
+              <div>
+                <p className="text-2xl font-bold font-mono">{analytics.top200Marks.toFixed(1)}M</p>
+                <p className="text-[10px] text-muted-foreground uppercase tracking-wider font-bold">@200 Expected Marks</p>
               </div>
             </div>
           </CardContent>
@@ -258,19 +309,7 @@ const MicroTopics = () => {
               <TrendingUp className="h-5 w-5 text-green-500" />
               <div>
                 <p className="text-2xl font-bold font-mono">{analytics.byTrend.Rising || 0}</p>
-                <p className="text-[10px] text-muted-foreground uppercase tracking-wider font-bold">Rising</p>
-              </div>
-            </div>
-          </CardContent>
-        </Card>
-
-        <Card className="border-t-4 border-t-blue-500">
-          <CardContent className="pt-5 pb-4">
-            <div className="flex items-center gap-3">
-              <Zap className="h-5 w-5 text-blue-500" />
-              <div>
-                <p className="text-2xl font-bold font-mono">{analytics.highConf}</p>
-                <p className="text-[10px] text-muted-foreground uppercase tracking-wider font-bold">High Confidence</p>
+                <p className="text-[10px] text-muted-foreground uppercase tracking-wider font-bold">Rising (2024–26)</p>
               </div>
             </div>
           </CardContent>
@@ -282,19 +321,19 @@ const MicroTopics = () => {
               <Clock className="h-5 w-5 text-amber-500" />
               <div>
                 <p className="text-2xl font-bold font-mono">{analytics.recentlySeen}</p>
-                <p className="text-[10px] text-muted-foreground uppercase tracking-wider font-bold">Seen in 2025+</p>
+                <p className="text-[10px] text-muted-foreground uppercase tracking-wider font-bold">Seen 2024–2026</p>
               </div>
             </div>
           </CardContent>
         </Card>
 
-        <Card className="border-t-4 border-t-orange-500">
+        <Card className="border-t-4 border-t-emerald-500">
           <CardContent className="pt-5 pb-4">
             <div className="flex items-center gap-3">
-              <TrendingDown className="h-5 w-5 text-orange-500" />
+              <BarChart3 className="h-5 w-5 text-emerald-500" />
               <div>
-                <p className="text-2xl font-bold font-mono">{analytics.byTrend.Declining || 0}</p>
-                <p className="text-[10px] text-muted-foreground uppercase tracking-wider font-bold">Declining</p>
+                <p className="text-2xl font-bold font-mono">{v4Val ? `${v4Val.ece_pct_17p.toFixed(2)}%` : "0.70%"}</p>
+                <p className="text-[10px] text-muted-foreground uppercase tracking-wider font-bold">Calibration ECE</p>
               </div>
             </div>
           </CardContent>
@@ -318,18 +357,18 @@ const MicroTopics = () => {
                 <div key={subj} className="border rounded-lg p-3 bg-card hover:shadow-sm transition-shadow">
                   <div className="flex items-center gap-2 mb-2.5">
                     <span className="text-base">{subjectIcons[subj]}</span>
-                    <span className="text-xs font-bold truncate">{subj.replace("Engineering ", "").replace("Computer ", "")}</span>
+                    <span className="text-xs font-bold truncate">{formatShortSubject(subj)}</span>
                   </div>
                   <div className="space-y-1.5">
                     {tops.map((m, i) => (
                       <div key={i} className="flex items-center justify-between gap-2">
                         <span className="text-[11px] text-muted-foreground truncate flex-1" title={m.micro_topic}>
-                          {m.micro_topic.length > 30 ? m.micro_topic.substring(0, 30) + "…" : m.micro_topic}
+                          #{m.rank ?? i + 1} {m.micro_topic.length > 26 ? m.micro_topic.substring(0, 26) + "…" : m.micro_topic}
                         </span>
                         <div className="flex items-center gap-1.5 flex-shrink-0">
                           {getTrendIcon(m.trend)}
                           <span className={cn("text-[11px] font-mono font-bold", getConfidenceColor(m.confidence))}>
-                            {m.confidence.toFixed(0)}%
+                            {(m.expected_marks ?? m.predicted_count).toFixed(2)}m
                           </span>
                         </div>
                       </div>
@@ -345,10 +384,30 @@ const MicroTopics = () => {
       {/* Filters */}
       <Card>
         <CardHeader className="pb-3">
-          <CardTitle className="text-sm flex items-center gap-2">
-            <Filter className="h-4 w-4" />
-            Filters & Search
-          </CardTitle>
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <CardTitle className="text-sm flex items-center gap-2">
+              <Filter className="h-4 w-4" />
+              Filters &amp; Search
+            </CardTitle>
+            <div className="flex flex-wrap gap-1.5">
+              {[
+                { key: "all", label: `All (${analytics.total})` },
+                { key: "top200", label: "🎯 @200 Target (Top 200)" },
+                { key: "tier1", label: "🔥 Tier 1 (Top 40)" },
+                { key: "top100", label: "⚡ Top 100" },
+              ].map((pill) => (
+                <Button
+                  key={pill.key}
+                  variant={tierScope === pill.key ? "default" : "outline"}
+                  size="sm"
+                  onClick={() => setTierScope(pill.key as typeof tierScope)}
+                  className="h-7 text-xs"
+                >
+                  {pill.label}
+                </Button>
+              ))}
+            </div>
+          </div>
         </CardHeader>
         <CardContent>
           <div className="flex flex-wrap gap-3">
@@ -357,14 +416,14 @@ const MicroTopics = () => {
               <div className="relative">
                 <Search className="absolute left-2.5 top-2.5 h-4 w-4 text-muted-foreground" />
                 <Input
-                  placeholder="Search micro-topics, topics, subjects..."
+                  placeholder="Search micro-topics, skill groups, topics, subjects..."
                   value={searchQuery}
                   onChange={(e) => setSearchQuery(e.target.value)}
                   className="pl-9 h-9"
                 />
               </div>
             </div>
-            <div className="w-44">
+            <div className="w-48">
               <label className="text-xs text-muted-foreground mb-1.5 block">Subject</label>
               <Select
                 value={selectedSubject || "all"}
@@ -377,7 +436,7 @@ const MicroTopics = () => {
                   <SelectItem value="all">All Subjects</SelectItem>
                   {subjects.map((subject) => (
                     <SelectItem key={subject} value={subject}>
-                      {subjectIcons[subject]} {subject.replace("Engineering ", "").replace("Computer ", "")}
+                      {subjectIcons[subject]} {formatShortSubject(subject)}
                     </SelectItem>
                   ))}
                 </SelectContent>
@@ -401,7 +460,7 @@ const MicroTopics = () => {
               </Select>
             </div>
             <div className="w-36">
-              <label className="text-xs text-muted-foreground mb-1.5 block">Confidence</label>
+              <label className="text-xs text-muted-foreground mb-1.5 block">Shift Prob</label>
               <Select
                 value={confidenceFilter}
                 onValueChange={(v) => setConfidenceFilter(v as any)}
@@ -410,10 +469,10 @@ const MicroTopics = () => {
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
-                  <SelectItem value="all">All Levels</SelectItem>
-                  <SelectItem value="high">🟢 High (70%+)</SelectItem>
-                  <SelectItem value="medium">🔵 Medium (40-70%)</SelectItem>
-                  <SelectItem value="low">🟡 Low (&lt;40%)</SelectItem>
+                  <SelectItem value="all">All Probabilities</SelectItem>
+                  <SelectItem value="high">🟢 High (40%+)</SelectItem>
+                  <SelectItem value="medium">🔵 Medium (20-40%)</SelectItem>
+                  <SelectItem value="low">🟡 Long-Tail (&lt;20%)</SelectItem>
                 </SelectContent>
               </Select>
             </div>
@@ -422,16 +481,17 @@ const MicroTopics = () => {
                 variant="outline"
                 size="sm"
                 onClick={() => {
-                  const sorts: Array<typeof sortBy> = ["confidence", "predicted", "recency", "appearances"];
+                  const sorts: Array<typeof sortBy> = ["rank", "confidence", "predicted", "recency", "appearances"];
                   const idx = sorts.indexOf(sortBy);
                   setSortBy(sorts[(idx + 1) % sorts.length]);
                 }}
                 className="gap-1.5 h-9"
               >
                 <ArrowUpDown className="h-3.5 w-3.5" />
-                {sortBy === "confidence" && "Confidence"}
-                {sortBy === "predicted" && "Predicted"}
-                {sortBy === "recency" && "Recency"}
+                {sortBy === "rank" && "v4 Rank / E[Marks]"}
+                {sortBy === "confidence" && "Shift Prob %"}
+                {sortBy === "predicted" && "Expected Qs"}
+                {sortBy === "recency" && "Last Seen"}
                 {sortBy === "appearances" && "Appearances"}
               </Button>
             </div>
@@ -442,13 +502,14 @@ const MicroTopics = () => {
       {/* Results count */}
       <div className="flex items-center justify-between">
         <p className="text-sm text-muted-foreground">
-          Showing <span className="font-bold text-foreground">{filteredPredictions.length}</span> of {analytics.total} micro-topics
+          Showing <span className="font-bold text-foreground">{filteredPredictions.length}</span> of {analytics.total} atomic micro-topics
         </p>
-        {(selectedSubject || selectedTrend || searchQuery || confidenceFilter !== "all") && (
+        {(selectedSubject || selectedTrend || searchQuery || confidenceFilter !== "all" || tierScope !== "all") && (
           <Button
             variant="ghost"
             size="sm"
             onClick={() => {
+              setTierScope("all");
               setSelectedSubject(undefined);
               setSelectedTrend(undefined);
               setSearchQuery("");
@@ -469,36 +530,45 @@ const MicroTopics = () => {
               <Table>
                 <TableHeader>
                   <TableRow className="bg-muted/30">
-                    <TableHead className="w-[280px]">Micro-Topic</TableHead>
-                    <TableHead className="w-[160px]">Parent Topic</TableHead>
-                    <TableHead className="w-[120px]">Subject</TableHead>
-                    <TableHead className="text-center w-[130px]">Confidence</TableHead>
-                    <TableHead className="text-center w-[80px]">Predicted</TableHead>
+                    <TableHead className="w-[70px]">Rank</TableHead>
+                    <TableHead className="w-[260px]">Atomic Micro-Topic</TableHead>
+                    <TableHead className="w-[150px]">Skill Group / Topic</TableHead>
+                    <TableHead className="w-[110px]">Subject</TableHead>
+                    <TableHead className="text-center w-[85px]">E[Marks]</TableHead>
+                    <TableHead className="text-center w-[125px]">Shift Prob %</TableHead>
+                    <TableHead className="text-center w-[75px]">Either %</TableHead>
                     <TableHead className="text-center w-[80px]">Trend</TableHead>
-                    <TableHead className="text-center w-[70px]">Last Seen</TableHead>
-                    <TableHead className="text-center w-[50px]">Freq</TableHead>
-                    <TableHead className="text-right w-[80px]">Action</TableHead>
+                    <TableHead className="text-center w-[65px]">Last</TableHead>
+                    <TableHead className="text-right w-[85px]">Practice</TableHead>
                   </TableRow>
                 </TableHeader>
                 <TableBody>
                   {filteredPredictions.map((micro, index) => {
                     const rowKey = `${micro.subject}::${micro.topic}::${micro.micro_topic}`;
                     const isExpanded = expandedRows.has(rowKey);
+                    const rank = micro.rank ?? index + 1;
+                    const inTop200 = micro.in_top_200 ?? rank <= 200;
                     const relatedQuestions = isExpanded
                       ? getQuestionsByMicroTopic(micro.subject, micro.topic, micro.micro_topic)
                       : [];
+                    const practiceUrl = `/practice?subject=${encodeURIComponent(micro.subject)}&topic=${encodeURIComponent(micro.topic)}&microTopic=${encodeURIComponent(micro.micro_topic)}`;
 
                     return (
-                      <>
+                      <Fragment key={rowKey}>
                         <TableRow
-                          key={rowKey}
                           className={cn(
                             "cursor-pointer hover:bg-muted/50 transition-colors",
-                            micro.confidence >= 70 && "bg-green-50/30",
+                            rank <= 40 && "bg-purple-50/40",
+                            inTop200 && rank > 40 && "bg-indigo-50/20",
                             micro.trend === "Rising" && "border-l-2 border-l-green-400"
                           )}
                           onClick={() => toggleExpand(rowKey)}
                         >
+                          <TableCell className="font-mono text-xs font-bold whitespace-nowrap">
+                            <span className={cn("px-1.5 py-0.5 rounded", rank <= 40 ? "bg-purple-100 text-purple-800" : inTop200 ? "bg-indigo-100 text-indigo-800" : "bg-muted text-muted-foreground")}>
+                              #{rank}
+                            </span>
+                          </TableCell>
                           <TableCell>
                             <div className="flex items-center gap-2">
                               {isExpanded ? (
@@ -506,36 +576,49 @@ const MicroTopics = () => {
                               ) : (
                                 <ChevronRight className="h-3.5 w-3.5 text-muted-foreground flex-shrink-0" />
                               )}
-                              <span className="text-sm font-medium truncate max-w-[240px]" title={micro.micro_topic}>
-                                {micro.micro_topic}
-                              </span>
+                              <div className="min-w-0">
+                                <p className="text-sm font-medium truncate max-w-[235px]" title={micro.micro_topic}>
+                                  {micro.micro_topic}
+                                </p>
+                                {inTop200 && (
+                                  <span className="text-[10px] font-semibold text-indigo-600">@200 Study Target</span>
+                                )}
+                              </div>
                             </div>
                           </TableCell>
                           <TableCell>
-                            <span className="text-xs text-muted-foreground truncate max-w-[140px] inline-block" title={micro.topic}>
-                              {micro.topic}
-                            </span>
+                            <div className="min-w-0 max-w-[145px]">
+                              <p className="text-xs font-medium truncate" title={micro.skill_group || micro.topic}>
+                                {micro.skill_group || micro.topic}
+                              </p>
+                              <p className="text-[10px] text-muted-foreground truncate" title={micro.topic}>
+                                {micro.topic}
+                              </p>
+                            </div>
                           </TableCell>
                           <TableCell>
                             <Badge variant="outline" className="text-[10px] whitespace-nowrap">
-                              {subjectIcons[micro.subject]} {micro.subject.replace("Engineering ", "").replace("Computer ", "").substring(0, 12)}
+                              {subjectIcons[micro.subject]} {formatShortSubject(micro.subject)}
                             </Badge>
+                          </TableCell>
+                          <TableCell className="text-center">
+                            <span className="text-xs font-mono font-bold text-purple-700">
+                              {(micro.expected_marks ?? micro.predicted_count).toFixed(2)}m
+                            </span>
                           </TableCell>
                           <TableCell>
                             <div className="flex items-center gap-2 justify-center">
                               <Progress
-                                value={micro.confidence}
-                                className={cn("h-2 w-14", getConfidenceBarColor(micro.confidence))}
+                                value={Math.min(100, micro.p_my_shift ?? micro.confidence)}
+                                className={cn("h-2 w-12", getConfidenceBarColor(micro.p_my_shift ?? micro.confidence))}
                               />
-                              <span className={cn("text-xs font-bold font-mono w-10", getConfidenceColor(micro.confidence))}>
-                                {micro.confidence.toFixed(1)}%
+                              <span className={cn("text-xs font-bold font-mono w-10", getConfidenceColor(micro.p_my_shift ?? micro.confidence))}>
+                                {(micro.p_my_shift ?? micro.confidence).toFixed(1)}%
                               </span>
                             </div>
                           </TableCell>
-                          <TableCell className="text-center">
-                            <span className="text-xs font-mono font-bold">
-                              {micro.predicted_count.toFixed(2)}q
-                            </span>
+                          <TableCell className="text-center text-xs font-mono text-muted-foreground">
+                            {micro.p_either_shift !== undefined ? `${micro.p_either_shift.toFixed(1)}%` : "—"}
                           </TableCell>
                           <TableCell className="text-center">
                             <Badge variant="outline" className={cn("gap-1 text-[10px]", getTrendColor(micro.trend))}>
@@ -544,14 +627,11 @@ const MicroTopics = () => {
                             </Badge>
                           </TableCell>
                           <TableCell className="text-center text-xs text-muted-foreground font-mono">
-                            {micro.last_seen}
-                          </TableCell>
-                          <TableCell className="text-center">
-                            <span className="text-xs font-mono">{micro.appearances}×</span>
+                            {micro.last_seen || "—"}
                           </TableCell>
                           <TableCell className="text-right">
                             <Link
-                              to={`/practice?subject=${encodeURIComponent(micro.subject)}`}
+                              to={practiceUrl}
                               onClick={(e) => e.stopPropagation()}
                             >
                               <Button variant="ghost" size="sm" className="h-7 text-xs">
@@ -564,68 +644,75 @@ const MicroTopics = () => {
                         {/* Expanded detail row */}
                         {isExpanded && (
                           <TableRow className="bg-muted/20">
-                            <TableCell colSpan={9} className="p-4">
+                            <TableCell colSpan={10} className="p-4">
                               <div className="grid md:grid-cols-3 gap-4">
                                 {/* Stats */}
                                 <div className="space-y-2">
-                                  <h4 className="text-xs font-bold uppercase tracking-wider text-muted-foreground">Statistics</h4>
+                                  <h4 className="text-xs font-bold uppercase tracking-wider text-muted-foreground">Historical Statistics</h4>
                                   <div className="grid grid-cols-2 gap-2 text-xs">
                                     <div className="bg-card p-2 rounded border">
-                                      <span className="text-muted-foreground">Historical Avg</span>
-                                      <p className="font-bold font-mono">{micro.historical_avg.toFixed(2)} q/year</p>
+                                      <span className="text-muted-foreground">Total PYQs (2011–26)</span>
+                                      <p className="font-bold font-mono">{micro.hist_questions ?? relatedQuestions.length} Qs ({micro.hist_marks ?? 0}M)</p>
                                     </div>
                                     <div className="bg-card p-2 rounded border">
-                                      <span className="text-muted-foreground">Recent Avg</span>
-                                      <p className="font-bold font-mono">{micro.recent_avg.toFixed(2)} q/year</p>
+                                      <span className="text-muted-foreground">Recent Avg (2024–26)</span>
+                                      <p className="font-bold font-mono">{micro.recent_avg.toFixed(2)} q/paper</p>
                                     </div>
                                     <div className="bg-card p-2 rounded border">
-                                      <span className="text-muted-foreground">Appearances</span>
-                                      <p className="font-bold font-mono">{micro.appearances} years</p>
+                                      <span className="text-muted-foreground">Question Profile</span>
+                                      <p className="font-bold font-mono text-[11px]">
+                                        MCQ {micro.pct_mcq ?? 0}% • MSQ {micro.pct_msq ?? 0}% • NAT {micro.pct_nat ?? 0}%
+                                      </p>
                                     </div>
                                     <div className="bg-card p-2 rounded border">
-                                      <span className="text-muted-foreground">Last Seen</span>
-                                      <p className="font-bold font-mono">{micro.last_seen}</p>
+                                      <span className="text-muted-foreground">Appearances / Last</span>
+                                      <p className="font-bold font-mono">{micro.appearances} yrs • {micro.last_seen || "Never"}</p>
                                     </div>
                                   </div>
                                 </div>
 
                                 {/* Prediction breakdown */}
                                 <div className="space-y-2">
-                                  <h4 className="text-xs font-bold uppercase tracking-wider text-muted-foreground">Prediction</h4>
+                                  <h4 className="text-xs font-bold uppercase tracking-wider text-muted-foreground">v4 Prediction Detail</h4>
                                   <div className="bg-card p-3 rounded border space-y-2">
                                     <div className="flex justify-between text-xs">
-                                      <span className="text-muted-foreground">Predicted 2027</span>
-                                      <span className="font-bold text-purple-600 font-mono">{micro.predicted_count.toFixed(3)} questions</span>
-                                    </div>
-                                    <div className="flex justify-between text-xs">
-                                      <span className="text-muted-foreground">Confidence</span>
-                                      <span className={cn("font-bold font-mono", getConfidenceColor(micro.confidence))}>{micro.confidence.toFixed(1)}%</span>
-                                    </div>
-                                    <div className="flex justify-between text-xs">
-                                      <span className="text-muted-foreground">Trend</span>
-                                      <Badge variant="outline" className={cn("text-[10px]", getTrendColor(micro.trend))}>
-                                        {getTrendIcon(micro.trend)} {micro.trend}
-                                      </Badge>
-                                    </div>
-                                    <div className="flex justify-between text-xs">
-                                      <span className="text-muted-foreground">Change vs Avg</span>
-                                      <span className={cn("font-bold font-mono", 
-                                        micro.recent_avg > micro.historical_avg ? "text-green-600" : 
-                                        micro.recent_avg < micro.historical_avg ? "text-orange-600" : "text-gray-500"
-                                      )}>
-                                        {micro.historical_avg > 0
-                                          ? `${(((micro.recent_avg - micro.historical_avg) / micro.historical_avg) * 100).toFixed(0)}%`
-                                          : "N/A"}
+                                      <span className="text-muted-foreground">Expected Questions / Marks</span>
+                                      <span className="font-bold text-purple-600 font-mono">
+                                        {micro.predicted_count.toFixed(3)}q • {(micro.expected_marks ?? 0).toFixed(3)}m
                                       </span>
+                                    </div>
+                                    <div className="flex justify-between text-xs">
+                                      <span className="text-muted-foreground">My-Shift Prob (90% CI)</span>
+                                      <span className={cn("font-bold font-mono", getConfidenceColor(micro.confidence))}>
+                                        {micro.confidence.toFixed(1)}%
+                                        {micro.ci90_p_my_shift && ` [${micro.ci90_p_my_shift[0]}–${micro.ci90_p_my_shift[1]}%]`}
+                                      </span>
+                                    </div>
+                                    <div className="flex justify-between text-xs">
+                                      <span className="text-muted-foreground">Either-Shift Prob (2 Sets)</span>
+                                      <span className="font-bold font-mono text-indigo-600">
+                                        {micro.p_either_shift !== undefined ? `${micro.p_either_shift.toFixed(1)}%` : "—"}
+                                      </span>
+                                    </div>
+                                    <div className="flex justify-between text-xs">
+                                      <span className="text-muted-foreground">Study Tier</span>
+                                      <span className="font-medium text-[11px]">{micro.study_tier || "Active 2027"}</span>
                                     </div>
                                   </div>
                                 </div>
 
                                 {/* Related questions */}
                                 <div className="space-y-2">
-                                  <h4 className="text-xs font-bold uppercase tracking-wider text-muted-foreground">
-                                    Related PYQs ({relatedQuestions.length})
-                                  </h4>
+                                  <div className="flex items-center justify-between">
+                                    <h4 className="text-xs font-bold uppercase tracking-wider text-muted-foreground">
+                                      Matched PYQs ({relatedQuestions.length})
+                                    </h4>
+                                    <Link to={practiceUrl}>
+                                      <Button size="sm" variant="outline" className="h-6 text-[11px]">
+                                        Drill All {relatedQuestions.length} →
+                                      </Button>
+                                    </Link>
+                                  </div>
                                   {relatedQuestions.length > 0 ? (
                                     <div className="space-y-1 max-h-[120px] overflow-y-auto">
                                       {relatedQuestions.slice(0, 5).map((q, i) => (
@@ -650,7 +737,7 @@ const MicroTopics = () => {
                                   ) : (
                                     <div className="bg-card p-3 rounded border text-xs text-muted-foreground text-center">
                                       <AlertTriangle className="h-4 w-4 mx-auto mb-1 text-yellow-500" />
-                                      No exact PYQ matches found
+                                      0 historical PYQs (prior-smoothed zero-count MT)
                                     </div>
                                   )}
                                 </div>
@@ -658,7 +745,7 @@ const MicroTopics = () => {
                             </TableCell>
                           </TableRow>
                         )}
-                      </>
+                      </Fragment>
                     );
                   })}
                 </TableBody>
@@ -669,78 +756,85 @@ const MicroTopics = () => {
       ) : (
         /* Card view */
         <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-3">
-          {filteredPredictions.slice(0, 60).map((micro, index) => (
-            <Card
-              key={`${micro.subject}::${micro.topic}::${micro.micro_topic}-${index}`}
-              className={cn(
-                "hover:shadow-md transition-all duration-200 group",
-                micro.confidence >= 70 && "border-l-4 border-l-green-400",
-                micro.trend === "Rising" && micro.confidence < 70 && "border-l-4 border-l-blue-400"
-              )}
-            >
-              <CardContent className="pt-4 pb-3">
-                <div className="flex items-start justify-between gap-2 mb-3">
-                  <div className="min-w-0 flex-1">
-                    <h3 className="text-sm font-bold truncate" title={micro.micro_topic}>
-                      {micro.micro_topic}
-                    </h3>
-                    <p className="text-[11px] text-muted-foreground truncate mt-0.5">
-                      {subjectIcons[micro.subject]} {micro.topic}
-                    </p>
+          {filteredPredictions.slice(0, 90).map((micro, index) => {
+            const rank = micro.rank ?? index + 1;
+            const inTop200 = micro.in_top_200 ?? rank <= 200;
+            const practiceUrl = `/practice?subject=${encodeURIComponent(micro.subject)}&topic=${encodeURIComponent(micro.topic)}&microTopic=${encodeURIComponent(micro.micro_topic)}`;
+            return (
+              <Card
+                key={`${micro.subject}::${micro.topic}::${micro.micro_topic}-${index}`}
+                className={cn(
+                  "hover:shadow-md transition-all duration-200 group",
+                  inTop200 && "border-l-4 border-l-indigo-500",
+                  micro.trend === "Rising" && !inTop200 && "border-l-4 border-l-green-400"
+                )}
+              >
+                <CardContent className="pt-4 pb-3">
+                  <div className="flex items-start justify-between gap-2 mb-3">
+                    <div className="min-w-0 flex-1">
+                      <div className="flex items-center gap-1.5 mb-1">
+                        <Badge variant="secondary" className="text-[10px] font-mono">#{rank}</Badge>
+                        {inTop200 && <Badge className="text-[10px] bg-indigo-600">@200</Badge>}
+                      </div>
+                      <h3 className="text-sm font-bold truncate" title={micro.micro_topic}>
+                        {micro.micro_topic}
+                      </h3>
+                      <p className="text-[11px] text-muted-foreground truncate mt-0.5">
+                        {subjectIcons[micro.subject]} {micro.topic}
+                      </p>
+                    </div>
+                    <Badge variant="outline" className={cn("text-[10px] flex-shrink-0", getTrendColor(micro.trend))}>
+                      {getTrendIcon(micro.trend)} {micro.trend}
+                    </Badge>
                   </div>
-                  <Badge variant="outline" className={cn("text-[10px] flex-shrink-0", getTrendColor(micro.trend))}>
-                    {getTrendIcon(micro.trend)} {micro.trend}
-                  </Badge>
-                </div>
 
-                <div className="space-y-2">
-                  <div className="flex items-center justify-between text-xs">
-                    <span className="text-muted-foreground">Confidence</span>
-                    <span className={cn("font-bold font-mono", getConfidenceColor(micro.confidence))}>
-                      {micro.confidence.toFixed(1)}%
+                  <div className="space-y-2">
+                    <div className="flex items-center justify-between text-xs">
+                      <span className="text-muted-foreground">Shift Prob / E[Marks]</span>
+                      <span className={cn("font-bold font-mono", getConfidenceColor(micro.confidence))}>
+                        {micro.confidence.toFixed(1)}% • {(micro.expected_marks ?? 0).toFixed(2)}m
+                      </span>
+                    </div>
+                    <Progress
+                      value={micro.confidence}
+                      className={cn("h-1.5", getConfidenceBarColor(micro.confidence))}
+                    />
+
+                    <div className="grid grid-cols-3 gap-2 pt-1">
+                      <div className="text-center">
+                        <p className="text-[10px] text-muted-foreground">E[Q]</p>
+                        <p className="text-xs font-bold font-mono">{micro.predicted_count.toFixed(2)}q</p>
+                      </div>
+                      <div className="text-center">
+                        <p className="text-[10px] text-muted-foreground">Either %</p>
+                        <p className="text-xs font-bold font-mono">{micro.p_either_shift !== undefined ? `${micro.p_either_shift.toFixed(0)}%` : "—"}</p>
+                      </div>
+                      <div className="text-center">
+                        <p className="text-[10px] text-muted-foreground">Last</p>
+                        <p className="text-xs font-bold font-mono">{micro.last_seen || "—"}</p>
+                      </div>
+                    </div>
+                  </div>
+
+                  <div className="mt-3 pt-2 border-t flex justify-between items-center">
+                    <span className="text-[10px] text-muted-foreground">
+                      {micro.hist_questions ?? 0} PYQs • {micro.appearances} yrs
                     </span>
+                    <Link to={practiceUrl}>
+                      <Button variant="ghost" size="sm" className="h-6 text-[10px] group-hover:text-primary">
+                        Practice →
+                      </Button>
+                    </Link>
                   </div>
-                  <Progress
-                    value={micro.confidence}
-                    className={cn("h-1.5", getConfidenceBarColor(micro.confidence))}
-                  />
-
-                  <div className="grid grid-cols-3 gap-2 pt-1">
-                    <div className="text-center">
-                      <p className="text-[10px] text-muted-foreground">Predicted</p>
-                      <p className="text-xs font-bold font-mono">{micro.predicted_count.toFixed(2)}q</p>
-                    </div>
-                    <div className="text-center">
-                      <p className="text-[10px] text-muted-foreground">Recent</p>
-                      <p className="text-xs font-bold font-mono">{micro.recent_avg.toFixed(1)}/yr</p>
-                    </div>
-                    <div className="text-center">
-                      <p className="text-[10px] text-muted-foreground">Last</p>
-                      <p className="text-xs font-bold font-mono">{micro.last_seen}</p>
-                    </div>
-                  </div>
-                </div>
-
-                <div className="mt-3 pt-2 border-t flex justify-between items-center">
-                  <span className="text-[10px] text-muted-foreground">
-                    {micro.appearances}× in {micro.appearances} years
-                  </span>
-                  <Link
-                    to={`/practice?subject=${encodeURIComponent(micro.subject)}`}
-                  >
-                    <Button variant="ghost" size="sm" className="h-6 text-[10px] group-hover:text-primary">
-                      Practice →
-                    </Button>
-                  </Link>
-                </div>
-              </CardContent>
-            </Card>
-          ))}
-          {filteredPredictions.length > 60 && (
+                </CardContent>
+              </Card>
+            );
+          })}
+          {filteredPredictions.length > 90 && (
             <Card className="flex items-center justify-center bg-muted/30 border-dashed">
               <CardContent className="text-center py-6">
                 <p className="text-sm text-muted-foreground">
-                  +{filteredPredictions.length - 60} more micro-topics
+                  +{filteredPredictions.length - 90} more micro-topics
                 </p>
                 <p className="text-xs text-muted-foreground mt-1">
                   Use table view to see all
@@ -760,6 +854,7 @@ const MicroTopics = () => {
               variant="outline"
               className="mt-3"
               onClick={() => {
+                setTierScope("all");
                 setSelectedSubject(undefined);
                 setSelectedTrend(undefined);
                 setSearchQuery("");

@@ -1,0 +1,19 @@
+{
+  "source_url": "https://gatecse.in/w/images/1/13/2015_syllabus.pdf",
+  "source_status": "Historical 2015 CS syllabus mirror; compare against an original exam-authority copy when available.",
+  "question_basis": "Unverified Q.json transcriptions from 2011-2015; these demonstrate needed candidate skills but are not proof of official-paper fidelity.",
+  "sections": {
+    "Information Systems and Software Engineering": {
+      "syllabus_summary": "Historical CS scope includes requirements and feasibility, process models, project planning, software design, testing, implementation, and maintenance.",
+      "observed_question_examples": ["2011 Q7 COCOMO", "2011 Q10 SRS", "2011 Q47 equivalence-class testing", "2014 set 1 software process models", "2015 software testing and COCOMO"]
+    },
+    "Web Technologies": {
+      "syllabus_summary": "Historical CS scope includes HTML, XML, and client-server computing.",
+      "observed_question_examples": ["2011 Q9 HTML capabilities", "2015 XML and HTML comparison"]
+    },
+    "Engineering Mathematics / Numerical Methods (Historical CS)": {
+      "syllabus_summary": "Historical CS mathematics includes root-finding methods, LU-based linear-system solution, and numerical integration by trapezoidal and Simpson rules.",
+      "observed_question_examples": ["2012 bisection", "2013 trapezoidal integration", "2014 Newton-Raphson and Simpson rule", "2015 secant and LU decomposition"]
+    }
+  }
+}

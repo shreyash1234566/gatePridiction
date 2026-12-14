@@ -1,0 +1,17 @@
+{
+  "name": "gate-browser-audit",
+  "private": true,
+  "version": "1.0.0",
+  "description": "Fail-closed UI-only review runner for the GATE audit",
+  "scripts": {
+    "setup": "node browser_runner.cjs setup",
+    "check": "node browser_runner.cjs check",
+    "pilot": "node browser_runner.cjs run --limit 3",
+    "run": "node browser_runner.cjs run",
+    "status": "node browser_runner.cjs status",
+    "test": "node --test test_browser_runner.cjs"
+  },
+  "dependencies": {
+    "playwright-core": "^1.62.1"
+  }
+}

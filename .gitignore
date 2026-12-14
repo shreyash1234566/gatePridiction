@@ -22,3 +22,25 @@ dist-ssr
 *.njsproj
 *.sln
 *.sw?
+
+# Local secrets and audit runtime state
+.env
+.env.*
+!.env.example
+groq_validation_checkpoint.json
+groq_validation_report.json
+audit_pipeline/work/
+relabel_work/
+Q_*_backup.json
+*.tmp
+__pycache__/
+*.pyc
+golden_taxonomy_v1_backup.json
+test_keys*.py
+agent_prompt_*.txt
+agent_result_*.json
+batch_questions.txt
+gat pay.pdf
+pdf/
+assets/
+catboost_info/

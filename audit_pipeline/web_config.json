@@ -1,0 +1,9 @@
+{
+  "slots": [
+    {"slot": "web_chatgpt", "site": "chatgpt.com", "display": "ChatGPT Thinking / High"},
+    {"slot": "web_deepseek", "site": "chat.deepseek.com", "display": "DeepSeek DeepThink"},
+    {"slot": "web_glm", "site": "chat.z.ai", "display": "GLM Deep Think / High"},
+    {"slot": "web_gemini", "site": "gemini.google.com", "display": "Gemini Pro"},
+    {"slot": "web_claude", "site": "claude.ai", "display": "Claude Sonnet High"}
+  ]
+}

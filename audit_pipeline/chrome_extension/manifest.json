@@ -1,0 +1,16 @@
+{
+  "manifest_version": 3,
+  "name": "GATE Syllabus Audit (Local)",
+  "version": "0.1.0",
+  "description": "Fail-closed visible-web review in your signed-in Chrome profile.",
+  "permissions": ["tabs", "scripting"],
+  "host_permissions": [
+    "https://chatgpt.com/*",
+    "https://chat.deepseek.com/*",
+    "https://chat.z.ai/*",
+    "https://gemini.google.com/*",
+    "https://claude.ai/*",
+    "http://127.0.0.1:47653/*"
+  ],
+  "action": { "default_title": "GATE Audit", "default_popup": "popup.html" }
+}

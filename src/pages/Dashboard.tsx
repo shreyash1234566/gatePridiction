@@ -96,7 +96,7 @@ const Dashboard = () => {
             </CardHeader>
             <CardContent>
               <p className="text-muted-foreground mb-6 leading-relaxed">
-                Practice PYQs from 2011-2025 with instant feedback and detailed solutions.
+                Practice 1,667 active-syllabus PYQs from 2011–2026 (26 papers) across 496 atomic micro-topics.
               </p>
               <Button className="w-full gap-2 bg-primary hover:bg-primary/90 text-primary-foreground shadow-lg shadow-primary/30 hover:shadow-primary/50 animate-[pulse_3s_infinite] group-hover:translate-x-1 transition-all">
                 Begin Session <ArrowRight className="h-4 w-4" />
@@ -104,42 +104,42 @@ const Dashboard = () => {
             </CardContent>
           </Card>
         </Link>
-        <Link to="/predictions" className="block group">
+        <Link to="/roadmap" className="block group">
           <Card className="h-full border border-border hover:border-secondary/50 hover:shadow-lg transition-all duration-300 bg-card">
             <CardHeader>
               <CardTitle className="flex items-center gap-3 text-xl text-foreground">
                  <div className="p-2.5 rounded-lg bg-secondary/10 text-secondary-foreground group-hover:bg-secondary group-hover:text-white transition-colors duration-300">
                     <Target className="h-5 w-5" />
                  </div>
-                2027 Predictions
+                2027 @200 Roadmap
               </CardTitle>
             </CardHeader>
             <CardContent>
               <p className="text-muted-foreground mb-6 leading-relaxed">
-                AI analysis revealing likely topics based on patterns.
+                v4 @200 Study Plan starting Dec 14: master Top 200 atomic MTs (71.83 Expected Marks / 71.1% Q-Cov).
               </p>
               <Button variant="secondary" className="w-full gap-2 bg-secondary text-secondary-foreground hover:bg-secondary/80 shadow-md group-hover:translate-x-1 transition-all">
-                View Predictions <ArrowRight className="h-4 w-4" />
+                Open @200 Roadmap <ArrowRight className="h-4 w-4" />
               </Button>
             </CardContent>
           </Card>
         </Link>
-        <Link to="/trends" className="block group">
+        <Link to="/micro-topics" className="block group">
            <Card className="h-full border border-border hover:border-accent/50 hover:shadow-lg transition-all duration-300 bg-card">
             <CardHeader>
               <CardTitle className="flex items-center gap-3 text-xl text-foreground">
                 <div className="p-2.5 rounded-lg bg-accent/10 text-accent group-hover:bg-accent group-hover:text-white transition-colors duration-300">
-                    <TrendingUp className="h-5 w-5" />
+                    <BarChart3 className="h-5 w-5" />
                 </div>
-                Trend Analysis
+                v4 Micro-Topics
               </CardTitle>
             </CardHeader>
             <CardContent>
               <p className="text-muted-foreground mb-6 leading-relaxed">
-                Deep dive into topic frequency and weightage.
+                Explore all 496 ranked atomic micro-topics, shift probabilities, and PYQs.
               </p>
               <Button variant="outline" className="w-full gap-2 border-accent/20 text-accent hover:bg-accent/10 hover:text-accent-foreground shadow-sm group-hover:translate-x-1 transition-all">
-                Explore Trends <ArrowRight className="h-4 w-4" />
+                Explore Micro-Topics <ArrowRight className="h-4 w-4" />
               </Button>
             </CardContent>
           </Card>
@@ -160,7 +160,7 @@ const Dashboard = () => {
               {risingTopics.slice(0, 10).map((topic, index) => (
                 <Link
                   key={index}
-                  to={`/practice?subject=${encodeURIComponent(topic.subject)}`}
+                  to={`/practice?subject=${encodeURIComponent(topic.subject)}&topic=${encodeURIComponent(topic.topic)}`}
                 >
                   <Badge 
                     variant="secondary" 
