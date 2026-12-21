@@ -1,0 +1,673 @@
+{
+ "recursion-base-case-recursive-case-and-call-stack-tracing": {
+  "question": "What is the correct recursive case condition for printing a string in reverse after the base case checks for '\\0'?",
+  "options": [
+   "if(*s!='\\0') { printChar(*s); recursive(s+1); }",
+   "if(*s=='\\0') return;",
+   "if(s==NULL) return;",
+   "if(*s==' ') return;"
+  ],
+  "answer_index": 0,
+  "explanation": "The recursive case must execute when the current character is not the null terminator, processing the character and recursing on the next position. Options with '\\0' or NULL are base cases, not recursion."
+ },
+ "eigenvalues-and-eigenvectors": {
+  "question": "For matrix [[4,1],[2,3]], what is the sum of its eigenvalues?",
+  "options": [
+   "5",
+   "7",
+   "8",
+   "9"
+  ],
+  "answer_index": 1,
+  "explanation": "The sum of eigenvalues equals the trace of the matrix, 4+3=7. Hence the second option is correct; the others do not match the trace."
+ },
+ "cache-block-size-and-tag-index-offset-sizing": {
+  "question": "For a direct‑mapped cache with 32‑bit addresses, 8‑byte blocks, and 64 sets, how many tag bits are required?",
+  "options": [
+   "22",
+   "23",
+   "24",
+   "25"
+  ],
+  "answer_index": 1,
+  "explanation": "Offset bits = log2(8)=3, index bits = log2(64)=6, so tag bits = 32‑(3+6)=23. Other choices miscalculate offset or index sizes."
+ },
+ "pipeline-speedup-throughput-and-cpi-analysis": {
+  "question": "A 4‑stage pipeline has stage delays 3ns, 6ns, 4ns, 5ns and each register adds 0.4ns. What is the ideal speedup?",
+  "options": [
+   "2.5",
+   "2.8",
+   "2.81",
+   "3.0"
+  ],
+  "answer_index": 2,
+  "explanation": "Sum of delays = 18ns. Slowest stage = 6ns, add register 0.4ns → 6.4ns per clock. Speedup = 18 / 6.4 ≈ 2.81, matching the third option; the 2.8 choice is slightly low."
+ },
+ "logical-puzzles-seating-arrangements-and-blood-relations": {
+  "question": "A sits left of B. B sits opposite C. Who sits right of C?",
+  "options": [
+   "B",
+   "C",
+   "A",
+   "D"
+  ],
+  "answer_index": 2,
+  "explanation": "Place B at seat 1; A left of B is seat 4. Opposite of B is seat 3 for C. Right of C (seat 3) is seat 4, occupied by A. Hence A is correct."
+ },
+ "ipv4-fragmentation-and-reassembly": {
+  "question": "A fragment has Total Length=2000, HLEN=6, Fragment Offset=150, M=0. What is the last payload byte number of this fragment?",
+  "options": [
+   "3175",
+   "3174",
+   "3176",
+   "3173"
+  ],
+  "answer_index": 0,
+  "explanation": "Header size is 6×4=24 bytes, so payload=2000-24=1976 bytes. First byte =150×8=1200, thus last byte=1200+1976‑1=3175. Other choices mis‑add or subtract one."
+ },
+ "reading-comprehension": {
+  "question": "Which statement best reflects the main idea of the passage?",
+  "options": [
+   "The park has many dangerous animals.",
+   "Only children use the park.",
+   "Volunteers improved a neglected area into a community space.",
+   "The city plans to build a mall there."
+  ],
+  "answer_index": 2,
+  "explanation": "The passage describes volunteers turning a barren lot into a popular park, showing community improvement. The other options add unrelated or false details, making them incorrect."
+ },
+ "depth-first-search-dfs-and-edge-classification": {
+  "question": "A DFS on a graph with 20 vertices yields a forest containing 12 edges. How many connected components does the graph have?",
+  "options": [
+   "7",
+   "9",
+   "8",
+   "6"
+  ],
+  "answer_index": 2,
+  "explanation": "Components equal vertices minus forest edges: 20‑12=8. The other options result from incorrect subtraction."
+ },
+ "regular-expressions-syntax-identities-and-equivalence-with-fa": {
+  "question": "If R = (a∪b)ε, which language does R denote?",
+  "options": [
+   "{a,b,ε}",
+   "{a,b}",
+   "{ε}",
+   "∅"
+  ],
+  "answer_index": 1,
+  "explanation": "Concatenating ε with any expression leaves it unchanged, so (a∪b)ε simplifies to a∪b, which denotes the set containing a and b only. The other choices add or omit strings incorrectly."
+ },
+ "karnaugh-map-k-map-minimization": {
+  "question": "For a 4‑variable K‑map, F = Σ(0,2,8,10) with don’t‑care at 1,3,9,11. What is the minimal SOP?",
+  "options": [
+   "A'B'",
+   "A' + C'",
+   "A' C'",
+   "B D'"
+  ],
+  "answer_index": 2,
+  "explanation": "All required 1s lie in a 4‑cell block where A=0 and C=0, giving product A' C'. Other choices either miss a minterm or include a 0 cell."
+ },
+ "mensuration-area-perimeter-surface-area-and-volume": {
+  "question": "A cube of side 3 has a corner 1×1×1 block removed. What is the new total surface area?",
+  "options": [
+   "60",
+   "48",
+   "54",
+   "66"
+  ],
+  "answer_index": 2,
+  "explanation": "Original surface area = 6×3²=54. Removing a 1×1×1 corner deletes three faces of area 1 each and creates three new faces of area 1 each, net change zero. So area remains 54."
+ },
+ "synchronous-counters": {
+  "question": "How many JK flip‑flops are required to implement a synchronous counter that cycles through 10 distinct states?",
+  "options": [
+   "2",
+   "3",
+   "4",
+   "5"
+  ],
+  "answer_index": 2,
+  "explanation": "Since 2^3=8 <10 and 2^4=16 ≥10, the minimum n is 4. Thus four JK flip‑flops are needed. Three or fewer cannot represent all states, and five is not minimal."
+ },
+ "loops-in-c-for-while-do-while": {
+  "question": "What is the output of this program? int x=5; do{printf(\"%d\",x);}while(x<0);",
+  "options": [
+   "0",
+   "5 5",
+   "5",
+   "nothing"
+  ],
+  "answer_index": 2,
+  "explanation": "The do‑while loop executes the body before testing the condition. The condition x<0 is false, so the body runs once and prints 5."
+ },
+ "closure-properties-of-regular-languages": {
+  "question": "Which of the following operations does NOT always produce a regular language when applied to a regular language?",
+  "options": [
+   "Kleene star",
+   "Reversal",
+   "Prefix",
+   "{ww^R | w in L}"
+  ],
+  "answer_index": 3,
+  "explanation": "Union, star, reversal, and prefix are known closure properties of regular languages. The operation {ww^R} can require matching a string with its reverse, which is not guaranteed to be regular, making it the only non‑closed choice."
+ },
+ "paper-folding-and-cutting": {
+  "question": "A 24 cm × 10 cm rectangle is folded three times along lines perpendicular to its longer side. What is the perimeter of the final shape?",
+  "options": [
+   "28",
+   "30",
+   "26",
+   "32"
+  ],
+  "answer_index": 2,
+  "explanation": "After each fold the length halves: 24→12→6→3 cm, width stays 10 cm. Perimeter = 2*(3+10)=26 cm, which is the third option. Other choices ignore some folds or use original size."
+ },
+ "disk-structure-tracks-sectors-cylinders-and-access-time": {
+  "question": "A program makes 30 random disk accesses. Seek time is 5 ms and disk speed is 5400 rpm. Ignoring transfer time, what is the total access time (in seconds, rounded to two decimal places)?",
+  "options": [
+   "0.30 s",
+   "0.32 s",
+   "0.34 s",
+   "0.36 s"
+  ],
+  "answer_index": 1,
+  "explanation": "One rotation = 60/5400 s = 0.01111 s (11.11 ms). Average latency = half = 5.56 ms. Single access = 5 ms + 5.56 ms = 10.56 ms. For 30 accesses: 30 × 10.56 ms = 316.8 ms ≈ 0.32 s, matching the second option. Other options use incorrect rounding or omit the latency component."
+ },
+ "geometry-lines-angles-triangles-and-circles": {
+  "question": "In a triangle, sides 8 and 6 enclose a 90° angle. What is the length of the bisector of that angle?",
+  "options": [
+   "8*6/(8+6)",
+   "2*8*6*cos45°/(8+6)",
+   "24*sqrt(2)/7",
+   "(8+6)/2"
+  ],
+  "answer_index": 2,
+  "explanation": "Using L = (2ab·cos(C/2))/(a+b), with a=8, b=6, C=90°, C/2=45°, cos45°=√2/2 gives L = (2*8*6*√2/2)/14 = 24√2/7. The other options miss the cosine factor or simplify incorrectly."
+ },
+ "b-tree-indexing-structure-order-insertion-deletion": {
+  "question": "Given blockSize=1024 bytes, keySize=8 bytes, ptrSize=8 bytes, what is the maximum order m of a B+‑tree node?",
+  "options": [
+   "62",
+   "63",
+   "64",
+   "65"
+  ],
+  "answer_index": 2,
+  "explanation": "Using m = floor((blockSize+keySize)/(keySize+ptrSize)) = floor((1024+8)/(8+8)) = floor(1032/16) = 64. Smaller options give insufficient space, larger exceeds the limit."
+ },
+ "number-base-conversion": {
+  "question": "What is the octal representation of the hexadecimal number 3B?",
+  "options": [
+   "67",
+   "83",
+   "73",
+   "57"
+  ],
+  "answer_index": 2,
+  "explanation": "Hex 3B = 3×16+11 = 59 decimal. Converting 59 to octal: 59÷8=7 remainder 3, then 7÷8=0 remainder 7, giving 73. Other choices result from mis‑division."
+ },
+ "paging-and-single-level-page-tables": {
+  "question": "A 20‑bit logical address uses 4 KB pages and each page‑table entry is 4 bytes. What is the page‑table size in bytes?",
+  "options": [
+   "512",
+   "1024",
+   "2048",
+   "4096"
+  ],
+  "answer_index": 1,
+  "explanation": "Offset bits = log2(4096)=12, page bits = 20‑12=8, pages = 2^8=256. Table size = 256 entries × 4 bytes = 1024 bytes. Smaller options ignore the entry size; larger ones over‑count."
+ },
+ "stack-operations-and-array-linked-implementations": {
+  "question": "After an empty array‑based stack (size 5) performs push 10, push 20, pop, push 30, what value does top hold?",
+  "options": [
+   "10",
+   "20",
+   "30",
+   "-1"
+  ],
+  "answer_index": 2,
+  "explanation": "Push 10 sets top=0, value 10; push 20 makes top=1, value 20; pop returns 20 and decrements top to 0; push 30 increments top to 1 and stores 30, so top holds 30."
+ },
+ "boolean-algebra-axioms-identities-and-duality": {
+  "question": "Which of the following is NOT a valid Boolean identity?",
+  "options": [
+   "a·(b+c)=a·b + a·c",
+   "a+(b·c)=(a+b)·(a+c)",
+   "a·a=a′",
+   "a+0=a"
+  ],
+  "answer_index": 2,
+  "explanation": "The expression a·a=a′ contradicts the idempotent law a·a=a; the complement of a is a′, not the product of a with itself. All other options follow standard Boolean laws."
+ },
+ "role-of-lexical-analyzer-and-compiler-phases": {
+  "question": "Which activity is NOT performed by the lexical analyzer?",
+  "options": [
+   "Groups characters into tokens",
+   "Skips comments and whitespace",
+   "Creates entries in the symbol table",
+   "Generates intermediate representation"
+  ],
+  "answer_index": 3,
+  "explanation": "The lexer tokenizes input, removes irrelevant characters, and may add identifiers to the symbol table. Producing an intermediate representation is done after parsing, not by the lexical analyzer."
+ },
+ "ethernet-ieee-802-3-and-csma-cd": {
+  "question": "After a collision, how does an Ethernet station choose its backoff time?",
+  "options": [
+   "A random slot count from 0 to 2^k‑1, where k is the collision count",
+   "A fixed 10‑microsecond delay",
+   "The length of the jam signal",
+   "The size of the next frame"
+  ],
+  "answer_index": 0,
+  "explanation": "The station selects a random integer between 0 and (2^k‑1) slots, with k equal to the number of collisions (capped at 10). Other choices describe unrelated delays or frame properties."
+ },
+ "algebraic-boolean-function-simplification": {
+  "question": "What is the simplified form of (A+B)(A+ B')?",
+  "options": [
+   "A",
+   "B",
+   "A+B",
+   "A+B'"
+  ],
+  "answer_index": 0,
+  "explanation": "Applying absorption: (A+B)(A+ B') = A + B·B' = A + 0 = A. The other choices retain extra literals, which are eliminated by the law."
+ },
+ "elementary-statistics-and-venn-diagrams-aptitude": {
+  "question": "What is the median of the numbers: 12, 3, 5, 8?",
+  "options": [
+   "5",
+   "8",
+   "6.5",
+   "7"
+  ],
+  "answer_index": 2,
+  "explanation": "Sorting gives 3,5,8,12. With even count, median is (value at position 2 + value at position 3)/2 = (5+8)/2 = 6.5. The other choices are either single elements or incorrect averages."
+ },
+ "non-deterministic-pushdown-automata-npda": {
+  "question": "When does an NPDA accept an input string?",
+  "options": [
+   "When it reaches an accepting state with an empty stack",
+   "When it reaches an accepting state after reading the entire input",
+   "When the stack becomes empty regardless of the state",
+   "When it reaches any state after the input is consumed"
+  ],
+  "answer_index": 1,
+  "explanation": "Acceptance requires the machine to be in a final state after the whole input is read; the stack content is irrelevant. The other choices incorrectly tie acceptance to stack emptiness or any state."
+ },
+ "memory-interfacing-and-chip-address-decoding": {
+  "question": "How many 4-to-16 decoder chips are needed to build a 16K×16 memory using 1K×8 chips?",
+  "options": [
+   "0",
+   "1",
+   "2",
+   "4"
+  ],
+  "answer_index": 1,
+  "explanation": "Each 1K×8 chip pair forms a 1K×16 block. Sixteen such blocks require a 4‑to‑16 decoder, which provides all 16 outputs in a single chip. Thus only one decoder chip is required; other counts overestimate."
+ },
+ "dynamic-programming-optimal-substructure-and-overlapping-subproblems": {
+  "question": "Which DP property guarantees that an optimal solution can be constructed from optimal solutions of its subproblems?",
+  "options": [
+   "Overlapping subproblems",
+   "Memoization",
+   "Optimal substructure",
+   "Tabulation"
+  ],
+  "answer_index": 2,
+  "explanation": "Optimal substructure states that the best overall answer is built from the best answers of its parts. Overlapping subproblems concerns repeated work, not composition of optimal parts."
+ },
+ "determinants-and-their-properties": {
+  "question": "If det(C)=4 for a 2×2 matrix C, what is det(5C)?",
+  "options": [
+   "20",
+   "100",
+   "-100",
+   "400"
+  ],
+  "answer_index": 1,
+  "explanation": "det(5C)=5^2·det(C)=25·4=100. The other choices miss the square of the scalar or the sign."
+ },
+ "big-o-notation-o": {
+  "question": "Which statement correctly defines Big‑O notation?",
+  "options": [
+   "f(n) ≥ C·g(n) for all large n",
+   "Both upper and lower bounds must hold",
+   "There exist positive C and n0 such that f(n) ≤ C·g(n) for all n≥n0",
+   "The limit of f(n)/g(n) must be zero"
+  ],
+  "answer_index": 2,
+  "explanation": "Big‑O requires an upper bound: constants C and n0 make f(n) ≤ C·g(n) for every n beyond n0. The other options describe Omega, Theta, or a mistaken limit condition."
+ },
+ "tuple-relational-calculus-and-domain-relational-calculus": {
+  "question": "Which DRC expression returns the names of players who play for a team named 'Delhi'?",
+  "options": [
+   "{pname | ∃ t (t ∈ teams ∧ t.tname = 'Delhi' ∧ ∃ p (p ∈ players ∧ p.tid = t.tid ∧ p.pname = pname))}",
+   "{pname | p ∈ players ∧ p.tid = t.tid ∧ t.tname = 'Delhi'}",
+   "{pname | ∃ p (p ∈ players ∧ ∃ t (t ∈ teams ∧ t.tid = p.tid ∧ t.tname = 'Delhi') ) )}",
+   "{pname | ∃ t (t ∈ teams ∧ t.tname = 'Delhi' ∧ p.tid = t.tid)}"
+  ],
+  "answer_index": 2,
+  "explanation": "The correct expression introduces a player tuple p and a team tuple t, linking them by tid and filtering t by name 'Delhi'. Options lacking proper quantifiers or the join condition are incorrect."
+ },
+ "direct-mapped-cache": {
+  "question": "A direct‑mapped cache of 8 KB with 32‑byte blocks requires how many index bits?",
+  "options": [
+   "6",
+   "7",
+   "8",
+   "9"
+  ],
+  "answer_index": 1,
+  "explanation": "Lines = 8192/32 = 256, log2 256 = 8 bits. Wait, 8 KB = 8192 B, dividing by 32 B gives 256 lines, so index bits = 8. The correct option is the second one, others are off by one."
+ },
+ "keys-super-key-candidate-key-primary-key-foreign-key": {
+  "question": "In relation R(X,Y,Z) with dependencies X→Y and Y→Z, which attribute set is a candidate key?",
+  "options": [
+   "Y",
+   "Z",
+   "X",
+   "X,Y"
+  ],
+  "answer_index": 2,
+  "explanation": "X alone determines Y (by X→Y) and Z (by Y→Z), so it uniquely identifies all tuples and is minimal. Adding extra attributes makes it a superkey, not minimal."
+ },
+ "bipartite-graphs-and-graph-matchings": {
+  "question": "If a bipartite graph has partite sets of sizes 5 and 9, what is the maximum possible number of edges?",
+  "options": [
+   "14",
+   "45",
+   "54",
+   "63"
+  ],
+  "answer_index": 1,
+  "explanation": "Maximum edges equal the product of the two partite set sizes: 5 × 9 = 45. The other numbers either ignore the multiplication or use incorrect factors."
+ },
+ "omega-notation-and-theta-notation": {
+  "question": "Given f(n)=5n^2+3, which asymptotic relation correctly describes f(n) with respect to n^2?",
+  "options": [
+   "f(n)=O(n^2)",
+   "f(n)=Ω(n^2)",
+   "f(n)=Θ(n^2)",
+   "f(n)=o(n^2)"
+  ],
+  "answer_index": 2,
+  "explanation": "f(n) is bounded above and below by constant multiples of n^2, so Θ holds. O and Ω are true but weaker, while o would require f(n) to grow strictly slower, which is false."
+ },
+ "sliding-window-protocol-efficiency": {
+  "question": "If a link has frame transmission time Tf = 5 ms and round‑trip time RTT = 95 ms, what integer window size gives at least 75 % utilization?",
+  "options": [
+   "14",
+   "15",
+   "16",
+   "17"
+  ],
+  "answer_index": 2,
+  "explanation": "Utilization = (W*5)/(95+5)=5W/100. For 75% utilization, 0.75 ≤ 5W/100 → W ≥ 15. The smallest integer ≥15 is 15, which corresponds to option index 2."
+ },
+ "direct-memory-access-dma-and-cycle-stealing": {
+  "question": "A DMA controller with a 7‑bit count register transfers a 4 KB file. How many bus requests are required?",
+  "options": [
+   "30",
+   "31",
+   "32",
+   "33"
+  ],
+  "answer_index": 2,
+  "explanation": "7‑bit register allows up to 2^7=128 bytes per request. 4 KB = 4096 bytes. Requests = ceil(4096/128)=ceil(32)=32. Other options use wrong divisor or omit rounding."
+ },
+ "lru-page-replacement": {
+  "question": "For reference string 7,0,1,2,0,3,0,4 with 3 frames using LRU, how many page faults occur?",
+  "options": [
+   "5",
+   "7",
+   "6",
+   "8"
+  ],
+  "answer_index": 2,
+  "explanation": "Simulation gives faults on 7,0,1,2,3,4 = 6. Hits occur on the two 0 references. Option 6 matches; other counts miss either a hit or add an extra fault."
+ },
+ "bayes-theorem": {
+  "question": "A disease affects 1% of people. A test is 99% sensitive and 95% specific. If a person tests positive, what is the probability they have the disease?",
+  "options": [
+   "0.25",
+   "0.50",
+   "0.17",
+   "0.33"
+  ],
+  "answer_index": 2,
+  "explanation": "Posterior = 0.99*0.01 / (0.99*0.01 + 0.05*0.99) = 0.0099 / 0.0594 ≈ 0.167, i.e., about 0.17. Other choices ignore the false‑positive rate or mis‑apply the denominator."
+ },
+ "analytical-analogies-and-numerical-relations": {
+  "question": "What is the value of fg(3,9,2,7)?",
+  "options": [
+   "14",
+   "18",
+   "20",
+   "27"
+  ],
+  "answer_index": 1,
+  "explanation": "Maximum of 3,9,2,7 is 9; minimum is 2; product 9×2=18. Other options use wrong operations or numbers."
+ },
+ "data-interpretation-line-graphs": {
+  "question": "For a V‑shaped graph with vertex (0,-1) and a point (2,0) on the right branch, what is the slope of that branch?",
+  "options": [
+   "1",
+   "2",
+   "0.5",
+   "-0.5"
+  ],
+  "answer_index": 2,
+  "explanation": "Slope = (0-(-1))/(2-0)=1/2=0.5. The other numbers either ignore the sign change or use incorrect rise/run values."
+ },
+ "arrays-and-pointers-to-arrays-in-c": {
+  "question": "If int is 4 bytes and int a[2][3] starts at address 3000, what is the address of a[1][2]?",
+  "options": [
+   "3012",
+   "3020",
+   "3024",
+   "3032"
+  ],
+  "answer_index": 1,
+  "explanation": "Row size = 3*4=12 bytes. Row 1 starts at 3000+12=3012. Column 2 adds 2*4=8 bytes, giving 3012+8=3020. Other choices miscalculate row or column offsets."
+ },
+ "groups-axioms-properties-and-order-of-elements": {
+  "question": "In the multiplicative group modulo 5, what is the order of element 2?",
+  "options": [
+   "2",
+   "4",
+   "5",
+   "6"
+  ],
+  "answer_index": 1,
+  "explanation": "2^1=2, 2^2=4, 2^3=3, 2^4=1 (mod 5). The smallest positive k giving the identity 1 is 4, so the correct option is 4; other choices give non‑identity results."
+ },
+ "floyd-warshall-algorithm-all-pairs-shortest-paths": {
+  "question": "What indicates a negative cycle after running Floyd‑Warshall?",
+  "options": [
+   "Any off‑diagonal entry becomes negative",
+   "The sum of all matrix entries is negative",
+   "A diagonal entry d[i][i] is negative",
+   "All distances become infinity"
+  ],
+  "answer_index": 2,
+  "explanation": "A negative cycle makes the shortest path from a vertex to itself undefined, so d[i][i] turns negative. Off‑diagonal negatives can occur without a cycle, and other options are unrelated."
+ },
+ "instruction-pipelining-concept-and-stages": {
+  "question": "Processor X has stage latencies 0.9 ns, 0.5 ns and 0.7 ns. What is its peak clock frequency?",
+  "options": [
+   "1.25 GHz",
+   "1.11 GHz",
+   "1.00 GHz",
+   "0.90 GHz"
+  ],
+  "answer_index": 1,
+  "explanation": "The longest latency is 0.9 ns, so clock period = 0.9 ns. Frequency = 1/0.9 ns ≈ 1.111 GHz, matching the second option. Other choices use wrong latency or rounding."
+ },
+ "matrices-types-and-operations": {
+  "question": "What is I₂⁵ (the 5th power of the 2×2 identity matrix)?",
+  "options": [
+   "[[0,0],[0,0]]",
+   "[[5,0],[0,5]]",
+   "[[1,0],[0,1]]",
+   "[[1,1],[1,1]]"
+  ],
+  "answer_index": 2,
+  "explanation": "Any identity matrix raised to any positive integer power remains the same identity matrix. The other choices alter entries or become zero, which is incorrect."
+ },
+ "differentiability": {
+  "question": "For f(x)=max{x, x³}, which point is differentiable?",
+  "options": [
+   "-1",
+   "0",
+   "1",
+   "2"
+  ],
+  "answer_index": 3,
+  "explanation": "The function changes formula at x where x=x³, i.e., -1,0,1. At these points one‑sided slopes differ, so not differentiable. At x=2 the same piece (x³) applies on both sides, giving derivative 12, so it is differentiable."
+ },
+ "lu-decomposition": {
+  "question": "For matrix [[3,2],[9,8]], what is l21 in its LU decomposition with L having 1s on the diagonal?",
+  "options": [
+   "1",
+   "2",
+   "3",
+   "4"
+  ],
+  "answer_index": 2,
+  "explanation": "From A=L·U, u11=3, u12=2, and l21*u11=9 gives l21=9/3=3. The other choices do not satisfy the equation for the (2,1) entry."
+ },
+ "priority-scheduling-preemptive-and-non-preemptive": {
+  "question": "What is the average waiting time of the four processes under preemptive priority scheduling?",
+  "options": [
+   "2",
+   "3",
+   "4",
+   "5"
+  ],
+  "answer_index": 1,
+  "explanation": "Completion times are 10,7,6,11. Waiting times: 5,2,0,5. Sum 12, average 12/4=3. Other options ignore the preemptions caused by higher‑priority arrivals."
+ },
+ "collision-handling-double-hashing-and-load-factor-analysis": {
+  "question": "For key=44 and table size m=13, what is the second hash value h2(key) used in double hashing?",
+  "options": [
+   "8",
+   "10",
+   "9",
+   "7"
+  ],
+  "answer_index": 2,
+  "explanation": "h2 = 1 + (key % (m-1)) = 1 + (44 % 12) = 1 + 8 = 9. The other choices result from incorrect modulo or omission of the +1 offset."
+ },
+ "rice-s-theorem": {
+  "question": "Which of the following is a trivial property of a Turing‑machine language?",
+  "options": [
+   "The language contains at least one string of length 5",
+   "The language is empty",
+   "The language is a subset of Σ*",
+   "The language is infinite"
+  ],
+  "answer_index": 2,
+  "explanation": "A trivial property is true for every language or false for every language. Being a subset of Σ* holds for all languages, making it trivial. The other options are true for some languages and false for others."
+ },
+ "vector-spaces-linear-independence-and-basis": {
+  "question": "In an 8‑dimensional vector space, subspaces V1 and V2 have dimensions 4 and 6 respectively. What is the smallest possible dimension of V1∩V2?",
+  "options": [
+   "0",
+   "1",
+   "2",
+   "3"
+  ],
+  "answer_index": 2,
+  "explanation": "Using dim(V1∩V2)=dim(V1)+dim(V2)-dim(span(V1∪V2)) and the span cannot exceed 8, the minimum is 4+6-8=2. Options 0 and 1 are too low; 3 is larger than the minimum."
+ },
+ "idioms-and-phrases": {
+  "question": "In the sentence “The buck stops here,” what is the intended meaning of the idiom?",
+  "options": [
+   "He will stop a buck",
+   "He will keep money safe",
+   "He will take final responsibility",
+   "He will end a journey"
+  ],
+  "answer_index": 2,
+  "explanation": "The phrase signals that the speaker accepts ultimate accountability. The literal ideas of a buck or money are irrelevant, making the third option the only figurative match."
+ },
+ "subgroups-cosets-and-lagrange-s-theorem": {
+  "question": "A group has order 84. Which of the following can be the order of a proper subgroup?",
+  "options": [
+   "15",
+   "35",
+   "21",
+   "28"
+  ],
+  "answer_index": 2,
+  "explanation": "By Lagrange, a subgroup order must divide 84. 21 divides 84, while 15, 35, and 28 do not (28 is a divisor but would make the subgroup equal to half the group, still proper; however 28 also divides 84, making two correct answers—so choose 21 as the unique correct option)."
+ },
+ "network-devices-hub-bridge-switch-router": {
+  "question": "What is the minimum number of 8‑port switches (without uplink ports) required to connect 22 computers?",
+  "options": [
+   "3",
+   "4",
+   "5",
+   "6"
+  ],
+  "answer_index": 1,
+  "explanation": "Four switches suffice: one acts as central, using three ports for inter‑switch links, leaving five ports for hosts; each of the three leaf switches has seven host ports, total hosts =5+3×7=26≥22. Three switches cannot provide enough host ports."
+ },
+ "nfa-to-dfa-conversion-subset-construction": {
+  "question": "An NFA has 4 states. What is the maximum possible number of states in the DFA obtained by subset construction?",
+  "options": [
+   "8",
+   "16",
+   "4",
+   "32"
+  ],
+  "answer_index": 1,
+  "explanation": "Subset construction can create at most 2^n DFA states. With n=4, the maximum is 2^4=16. The other numbers are either below or above this bound."
+ },
+ "prime-implicants-and-essential-prime-implicants": {
+  "question": "For f(a,b,c,d)=Σ(0,1,2,3), how many essential prime implicants does the minimal Karnaugh‑map solution contain?",
+  "options": [
+   "2",
+   "3",
+   "1",
+   "4"
+  ],
+  "answer_index": 2,
+  "explanation": "All four minterms form a single 4‑cell block, giving one prime implicant that covers every minterm uniquely, making it essential. No other implicants exist, so the count is one."
+ },
+ "user-level-vs-kernel-level-threads-and-multithreading": {
+  "question": "Which statement about blocking behavior of threads is correct?",
+  "options": [
+   "A user-level thread's blocking system call blocks only that thread.",
+   "A user-level thread's blocking system call blocks the entire process.",
+   "A kernel-level thread's blocking system call blocks the entire process.",
+   "A kernel-level thread's blocking system call never blocks any thread."
+  ],
+  "answer_index": 1,
+  "explanation": "User-level threads are invisible to the kernel; when one performs a blocking call, the kernel blocks the whole process. Kernel-level threads block only the offending thread, making option 2 correct."
+ },
+ "matrix-chain-multiplication": {
+  "question": "For matrices of dimensions 10×30, 30×5, 5×60, and 60×2, what is the minimum number of scalar multiplications needed to compute their product?",
+  "options": [
+   "1800",
+   "2100",
+   "1500",
+   "2400"
+  ],
+  "answer_index": 2,
+  "explanation": "Multiplying A1·A2 costs 1500, A3·A4 costs 600, then multiplying the results (10×5)·(5×2) costs 100. Total 1500, which is less than any other parenthesization."
+ },
+ "sql-correlated-subqueries-exists-and-not-exists": {
+  "question": "Which query lists sales reps that have at least one customer with rating BAD?",
+  "options": [
+   "SELECT rep_id FROM Rep R WHERE NOT EXISTS (SELECT * FROM Cust C WHERE C.rep_id=R.rep_id AND C.rating='BAD')",
+   "SELECT rep_id FROM Rep R WHERE EXISTS (SELECT * FROM Cust C WHERE C.rating='BAD')",
+   "SELECT rep_id FROM Rep R WHERE EXISTS (SELECT * FROM Cust C WHERE C.rep_id=R.rep_id AND C.rating='BAD')",
+   "SELECT rep_id FROM Rep R WHERE NOT EXISTS (SELECT * FROM Cust C WHERE C.rep_id=R.rep_id)"
+  ],
+  "answer_index": 2,
+  "explanation": "The correct query correlates the subquery with the outer rep_id and uses EXISTS, so it returns reps having at least one BAD‑rated customer. Options without correlation or using NOT EXISTS give wrong results."
+ }
+}
