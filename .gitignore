@@ -44,3 +44,11 @@ gat pay.pdf
 pdf/
 assets/
 catboost_info/
+
+# AI Whiteboard Tutor research artifacts (local-only; not shipped)
+learning/research/_repos/
+.claude/skills/
+
+.claude/
+CLAUDE.md
+
