@@ -1,6 +1,6 @@
 # AI Whiteboard Tutor — Final Plan (v1)
 
-**Date:** 27 December 2026 · **Status:** PLAN v1 with **P0–P2 implemented** (same day); P3–P7 remain planned. What is actually in the repo — files, counts, tests, copied prompts, deviations — is recorded in **§0.2 Implementation status**.
+**Date:** 27 December 2026 · **Status:** PLAN v1 with **P0–P3 implemented** (27–28 Dec 2026); P4–P7 remain planned. What is actually in the repo — files, counts, tests, copies, deviations, eval numbers — is recorded in **§0.2 Implementation status**.
 **Builds on:** `LEARN_PLATFORM.md` (the 200 lessons, v4 forecast, 20 labs) and `FIRST_PLAN.md` (taxonomy + forecaster).
 **Decision:** add a **two-way AI teacher room** to every @200 lesson: the student talks or types, the AI **draws on a live whiteboard, labels it, writes short text and speaks it aloud**, checks that each idea landed, and lets the student interrupt at any moment. It is grounded in our 200 lessons / 1,288 PYQs / knowledge graph, and borrows the best ideas from **LearnHarness**, **Game-Anything**, **Graphify**, and two open-source AI-whiteboard tutors.
 
@@ -56,16 +56,16 @@ A new route **`/tutor/:topicId`** (opened from every lesson with **“Teach me o
 
 ---
 
-## 0.2 Implementation status — P0–P2 delivered (27 Dec 2026)
+## 0.2 Implementation status — P0–P3 delivered (27–28 Dec 2026)
 
-**Short version:** P0, P1 and P2 are implemented, tested and built. **P3–P7 are not started.** Everything below §0.2 remains the target design; this section records what exists now, what was copied from LearnHarness, and the gaps honestly.
+**Short version:** P0 (protocol + prompts), P1 (curriculum graph + planner), P2 (board engine + Recursion demo) and **P3 (live tutor API + live Q&A + 5 pilot lessons + 20-board pilot eval)** are implemented, tested, built and pushed. **P4–P7 are not started.** Everything below §0.2 remains the target design; this section records what exists now, what was copied from LearnHarness, what was measured, and the gaps honestly.
 
 ### Delivered
 
 | Phase | Shipped | Evidence |
 |---|---|---|
-| **P0 — protocol** | `src/features/tutor/protocol.ts`: Board Protocol v1 as a zod discriminated union of **19 ops** — 9 raw/control (`write`, `line`, `rect`, `ellipse`, `path`, `highlight`, `erase`, `clear`, `focus`) + 10 semantic (`formula`, `array`, `stack`, `tree`, `flow`, `code`, `table`, `numberLine`, `graph`, `widget`); Beat (`v`, `beat`, `step`, `say` ≤ 300, `ops` ≤ 14, `check`) and Check (MCQ: exactly 4 options; NAT: answer ± tolerance) schemas; `validateBeat` / `validateCheck` / `validateLessonBeats` (contiguous steps, **exactly one check per step**, check on the step's last beat, globally unique op ids, ≤ 24 beats); `isCheckCorrect`. `board/text.ts` deterministic glyph metric; `board/lint.ts` auto-repair; `board/state.ts` pure `applyBeat` + per-beat snapshots + board summary. | `tutorProtocol.test.ts` (9), `tutorLint.test.ts` (10) |
-| **P0/P3 — prompt library** | `src/features/tutor/prompts/`: **16 teacher segments + 5 side-chat segments** ported from LearnHarness (`b7b325f`), `NOTICE.md`, full `LICENSE-AGPL-3.0.txt`. **Six files verbatim** (05-method, 10-voice, 15-accuracy, 35-side-conversations, side-chat/90-style, docs/teaching-methodology → `METHODOLOGY.md`); the rest adapted to beats/checks/board/curriculum graph. `prompts/index.ts` mirrors LearnHarness composition — base → `teacher/*` sorted → `shared/*` sorted; side-chat: base → voice → accuracy → formatting → style; trimmed, empty segments dropped, joined `\n\n---\n\n`; override map + manifest. **Not yet used by a live model call** (P3). | `tutorPrompts.test.ts` (8) |
+| **P0 — protocol** | `src/features/tutor/protocol.ts`: Board Protocol v1 as a zod discriminated union of **19 ops** — 9 raw/control (`write`, `line`, `rect`, `ellipse`, `path`, `highlight`, `erase`, `clear`, `focus`) + 10 semantic (`formula`, `array`, `stack`, `tree`, `flow`, `code`, `table`, `numberLine`, `graph`, `widget`); Beat (`v`, `beat`, `step`, `say` ≤ 300, `ops` ≤ 14, `check`) and Check (MCQ: exactly 4 options; NAT: answer ± tolerance — **tolerance ≥ 0**, 0 = exact, fixed in P3 from `> 0` after the pilot eval) schemas; `validateBeat` / `validateCheck` / `validateLessonBeats` (contiguous steps, **exactly one check per step**, check on the step's last beat, globally unique op ids, ≤ 24 beats); `isCheckCorrect`. `board/text.ts` deterministic glyph metric; `board/lint.ts` auto-repair; `board/state.ts` pure `applyBeat` + per-beat snapshots + board summary. | `tutorProtocol.test.ts` (10), `tutorLint.test.ts` (10) |
+| **P0/P3 — prompt library** | `src/features/tutor/prompts/`: **16 teacher segments + 5 side-chat segments** ported from LearnHarness (`b7b325f`), `NOTICE.md`, full `LICENSE-AGPL-3.0.txt`. **Six files verbatim** (05-method, 10-voice, 15-accuracy, 35-side-conversations, side-chat/90-style, docs/teaching-methodology → `METHODOLOGY.md`); the rest adapted to beats/checks/board/curriculum graph. **P3:** `teacher/compact.md` (compressed runtime profile for Groq 8k TPM), `generated.ts` (embedded by `scripts/embed_tutor_prompts.mjs`; sync-tested), `prompts/index.ts` mirrors LearnHarness composition — base → `teacher/*` sorted → `shared/*` sorted; side-chat: base → voice → accuracy → formatting → style; trimmed, empty segments dropped, joined `\n\n---\n\n`; override map + manifest. **Used live in P3** (compact on Groq; full for large-context providers). | `tutorPrompts.test.ts` (10) |
 | **P1 — curriculum graph + planner** | `learning/build_curriculum_graph.py` (deterministic, no LLM) reads `learning/out/lessons_full.json` + `Q.json` → `learning/out/curriculum_graph.json` (1.77 MB) + `.stats.json` + site copy `src/data/tutor/curriculum_graph.json`. **4,311 nodes / 5,848 edges**: micro_topic 200, step 1,056, term 1,086, pitfall 464, pyq 1,288, skill_group 137, topic 68, subject 12; contains 405, has_step 1,056, next 856, requires 985, defines 794, has_pitfall 464, tested_by 1,288. `src/features/tutor/graph.ts`: typed reader, `getTopicSteps`, `getPrereqTermIds`, `getPitfalls`, `getPyqNodes`, `computeNeed`, `orderNeed`, `planForTopic(topicId, held)`, `buildTopicParents`, `describeTopic`, `termIdsFromLabels`. | `tutorGraph.test.ts` (7): counts, ids/endpoints/orphans, Recursion = 5 prereq terms + 5 steps + 21 PYQs, pruning, **Need closure == brute-force enumeration on random DAGs**, 200 ranks 1..200 |
 | **P2 — board engine + offline demo** | `board/BoardStage.tsx`: deterministic SVG renderer for all ops (KaTeX formulas; semantic layouts for array/stack/tree/flow/code/table/numberLine/graph; `widget` = placeholder labelled "wired in next phase"); arrow markers, dot-grid paper, `aria-label`, reduced-motion handling. `src/data/tutor/demo_recursion.json`: hand-verified script, **6 beats / 5 reasoning steps / 5 checks**, topic `mt_8b2f24b360eca51c`, GATE 2011 `foo(345,10) = 12` trace, **zero lint issues**. `pages/TutorRoom.tsx`: board + transcript, **check gating** (Next locked until correct or "I understand the explanation — continue"), wrong-answer explanation + retry, finish card linking to `/practice` + `/learn/:id`, fallback for topics without a demo. Route **`/tutor/:topicId`** lazy-loaded; **"Teach me on the board"** button on every lesson; MainLayout title; entry/highlight CSS with `prefers-reduced-motion`. | `tutorRoom.test.tsx` (4); `npm run build` OK |
 
@@ -126,11 +126,46 @@ No LearnHarness application code was copied (only prompt text + the methodology 
 | G3 linter | ◐ partial | planted bad-ops tests pass (bounds, font, wrap, truncate, zero-length, duplicate-id); demo 0 issues; **overlap + semantic-edge checks outstanding** |
 | G11 data & graph | ✅ | exact counts; unique ids; every edge endpoint exists; no orphan micro-topics; Need closure == brute force on random DAGs |
 | G13 performance budget | ✅ | eager entry +0.17 kB gz; `/tutor` lazy chunk; demo JSON tiny |
-| G4–G10, G12 | ⬜ | P3–P7 (live latency/cost, blind review, audio, a11y, resilience, games) |
+| G4–G5 | ✅/◐ measured in P3 pilot | see **P3** below (first-beat p50 875 ms / p90 1,131 ms; tokens measured; dollar cost pending price sheet) |
+| G6–G10, G12 | ⬜ | P4–P7 (blind review, spoiler traps, audio, a11y, resilience, games) |
 
-### Next session (P3)
+### P3 — live tutor API & pilot lessons (28 Dec 2026) — ✅ done
 
-`/api/tutor/turn` as a Vercel function: compose the prompt with `composeTeacherPrompt()` (+ context pack: `planForTopic(topicId, held)`, 1–3 steps, pitfalls, linked PYQs, board summary, transcript), call the provider (Groq default), stream **NDJSON beats**, validate with `validateBeat`/`validateLessonBeats`, linter + up to 2 repairs, `skip` on repeated failure, no-key demo path unchanged. Generate scripted lessons for the 5 pilots (#1 Recursion, #3 Pipeline, #4 Cache, #20 Conditional Probability, #24 DFS) with the same prompt. Then P4 audio.
+| Area | What shipped | Evidence |
+|---|---|---|
+| API routes | `api/tutor/turn.ts` (Vercel Node function; the same handler is mounted by `vite-plugin-tutor-api.ts` in `npm run dev`) and `api/tutor/health.ts`; internals `api/_lib/{http,guard,parse,context,turn,model}.ts`. `POST /api/tutor/turn` streams NDJSON `meta / beat / chat / skip / done / error`; `400/405/413/429/503` before the stream; 64 KB body cap; client disconnect aborts the upstream call; per-IP token bucket (12 burst, 6/min) and per-session budget (8 model calls, 20k output tokens) — in-memory, best effort. `GET /api/tutor/health` reports `live` without exposing keys. | `tutorApiHttp.test.ts` (9), `tutorApiGuard.test.ts` (3), `tutorApiParse.test.ts` (5), `tutorApiModel.test.ts` (7) |
+| Orchestrator | `runTutorTurn` streams a step's beats as soon as the step is complete (its last beat carries exactly one check); invalid/incomplete output is held and repaired (up to 2 calls); structural checks; only a valid prefix of complete steps is ever sent on partial lessons (`done.warnings`, `remainingSteps`); `error(protocol)` when no step completes; `interrupt/simpler/example` stream valid beats/chat, repair or skip invalid lines; late beats after an emitted step are dropped. | `tutorApiTurn.test.ts` (15): repairs (schema + structure), failure, partial, fenced/pretty `{beats:[...]}`, budget, timeout, nothing_to_teach, quiz, supplementary modes |
+| Model adapter | Provider-agnostic OpenAI-compatible SSE (`/chat/completions`); default Groq `openai/gpt-oss-120b`; reasoning deltas ignored; usage captured; 45 s default timeout; 429 and Groq's 413 token-per-minute error → `rate_limited`, 401/403 → `model_auth`; no SDK. Any provider via `TUTOR_BASE_URL`/`TUTOR_API_KEY`/`TUTOR_MODEL`. | 7 adapter tests + live calls |
+| Prompts & context | `teacher/compact.md` is the runtime profile on Groq (`TUTOR_PROMPT_PROFILE=auto` → compact for Groq, full otherwise). `api/_lib/context.ts` builds system → `TOPIC PACK` (`lesson_packs.json`: 200 topics, 0.81 MB, built from `lessons_full.json` by `learning/build_tutor_packs.py`) → `GRAPH FACTS` (P1 planner, held nodes, pitfalls, PYQs) → `BOARD STATE` → `LEARNER STATE` → `RECENT CONVERSATION` → `CURRENT REQUEST` (teach / quiz / interrupt / simpler / example). `heldTerms`/`heldSteps` prune via the `Need` closure. | `tutorApiContext.test.ts` (10); compact teach turns measured ≈3.0–3.6k input tokens |
+| Pilot scripts | `scripts/generate_board_scripts.ts` runs the real pipeline; output `src/data/tutor/scripts/<topicId>.json`. **All five pilots playable:** Recursion (hand demo) + generated **Pipeline #3, Cache #4, Conditional Probability #20, DFS #24** — each 5 steps / 5 checks, lint-clean, fact spot-checks in tests. The client lazily imports the 4 generated scripts; Recursion stays bundled for instant offline play. | `tutorScripts.test.ts` (8) |
+| Client | `TutorRoom` loads any pilot script, adds live **Ask / Simpler / Worked example** (mode interrupt/simpler/example with current board objects, learner state, history, session id), renders chat + narrated reply beats + the combined reply board, shows friendly API errors, and offers **Generate this lesson live** on the fallback for the other 195 topics. `streamTutorTurn` re-validates each beat client-side before display. | `tutorClient.test.ts` (6), `tutorRoomLive.test.tsx` (6) |
+| Deploy & docs | `vercel.json`: rewrite `/((?!api/|assets/|favicon.ico).*) → index.html` (API no longer swallowed), `functions: api/**/*.ts → maxDuration 60`. Server-only env `GROQ_API_KEY` / `TUTOR_API_KEY` (+ optional `TUTOR_*`). `npm run typecheck` covers app + api/scripts. Setup/API/eval docs in `focus-flow/TUTOR_P3.md`. | `vercel.json`, `TUTOR_P3.md` |
+
+**Verification (28 Dec 2026, from `focus-flow/`)**
+
+- `npm run typecheck` → app + api **0 errors**; `npx vitest run` → **17 files / 136 tests passed** (64 at P2 + 72 new in P3); `npm run build` → OK in 8.83 s.
+- Build: `TutorRoom` **383.34 kB / 110.28 kB gz** (P2 366.90 / 105.24 → +5.04 kB gz for the client live UI); four lazy pilot chunks 3.94–4.54 kB each; eager entry unchanged at **5,800.54 kB / 1,368.62 kB gz**.
+- Dev-server live check: `GET /api/tutor/health` → `{ok:true, live:true, provider:"groq", model:"openai/gpt-oss-120b"}`; `POST` interrupt → `meta, chat, done` in **993 ms** (255 ms first byte) with the no-spoiler answer.
+- **P3 pilot eval — 20 boards = 5 pilot topics × teach / interrupt / simpler / example** (`scripts/eval_pilot.ts`, Groq `gpt-oss-120b`, compact profile):
+  - **Run 1 (before tuning):** 20/20 complete, **13/20 schema-first-try (65%)** → gate not met. Diagnoses: one teach repair from `tolerance: 0` (schema had required `> 0`), ambiguous required fields for supplementary reply beats, and 5 calls retried on the 8k-TPM keys.
+  - **Fixes:** NAT `tolerance ≥ 0` (0 = exact) in schema + tests; explicit complete-beat examples/instructions for `interrupt/simpler/example` in the compact prompt and mode instructions; Groq 413 TPM mapped to `rate_limited`.
+  - **Run 2:** **20/20 boards complete; 5/5 teach lessons complete (5 steps / 5 checks each); 19/20 schema-first-try = 95.0% → pilot gate PASS** (14/20 single-attempt; 6 needed transport retries on the 8k-TPM keys, and one board — #24 simpler — also needed one schema repair). **First beat p50 875 ms / p90 1,131 ms** (n=15); first reply p50 573 ms / p90 1,014 ms (n=20); tokens **in 72,857 / out 12,017** (teach avg 3,477 in / 1,508 out; ~601 output tokens per board). Raw rows: `eval/pilot_20_results.jsonl`, `eval/pilot_20_results_run1.jsonl`; reports `eval/p3_pilot_report.md`, `eval/p3_pilot_report_run1.md`.
+  - **G4:** first-beat p50 875 ms ≤ 3.5 s and p90 1,131 ms ≤ 8 s **on this pilot sample (n=15)**; the plan's ≥30-turn measurement is still open. **G5:** tokens measured; dollar cost needs the current provider price sheet (not asserted here); budget caps enforced best-effort. **G6:** blind review (90 boards) still open — only my own check of the 4 generated scripts + fact spot-check tests.
+
+**Deviations / honest gaps after P3**
+
+1. **Compact prompt on Groq:** the full LearnHarness prompt library is ~50k chars (~12–14k tokens) and exceeds Groq's 8,000 TPM; `TUTOR_PROMPT_PROFILE=auto` therefore uses `compact` on Groq and `full` elsewhere. Both are in the repo; compact is derived from the same doctrine.
+2. **Guard is in-memory per serverless instance** (no distributed limiter). The production handler uses **one** key (`TUTOR_API_KEY`/`GROQ_API_KEY`/`GROQ_API_KEY_1`); the multi-key rotation + TPM retry lives in the generator/evaluator only. On a single 8k-TPM key, bursts can return `rate_limited` (the UI says to retry). Add key rotation or a higher tier before public launch.
+3. **Live teach UI** collects and validates the complete streamed lesson before starting playback (the server still streams step-by-step; live Q&A replies render immediately). In-session streaming playback is not implemented.
+4. **`simpler` / `example` can reply chat-only** (plan said chat-only only for `interrupt`); the API supports `quiz` with tests but the UI does not expose it yet.
+5. **Side-chat helper prompt** (`composeSideChatPrompt`) exists but P3 interrupts use the teacher prompt; the helper is not wired yet (P5).
+6. **Only 5 pilots scripted**; Top-40 pre-generation not done (P7). Recursion keeps the hand demo.
+7. **No persistence/probe** (learner state comes only from the current page session), no voice (P4), no widgets (P5), no games (P6). Linter overlap + semantic-edge checks remain outstanding (G3).
+8. **One model evaluated** (`openai/gpt-oss-120b`); no model comparison, no blind review.
+
+### Next session (P4)
+
+Audio & barge-in: `useSpeech` (SpeechSynthesis queue synced to beats, captions, mute persisted, autoplay after a tap), STT (browser SpeechRecognition fallback + `/api/tutor/stt` via Groq `whisper-large-v3`), mic press cancels TTS + animation, and a settings surface. Then P5 (probe/persistence/side-chat/widgets), P6 (games), P7 (Top-40 scripts, blind review, hardening).
 
 ---
 
@@ -446,6 +481,7 @@ api/_lib/cache.ts      prebuilt board scripts (static import/map)
 ### 5.4 Model & provider policy
 
 - **Provider-agnostic adapter**: one `callModel({messages, schema, maxTokens, stream})`. Default: **Groq OpenAI-compatible** (`https://api.groq.com/openai/v1`) using the existing account keys (already used for lesson generation). Model candidates to evaluate on our golden set: `openai/gpt-oss-120b` (structured-output reliability, already used), `qwen/qwen3.8-27b`, and any user-supplied provider (Gemini / DeepSeek / NVIDIA NIM / Amazon Bedrock OpenAI-compatible gateway) via env vars.
+- **Measured in P3:** the Groq on-demand keys allow **8,000 tokens/minute per key** for `gpt-oss-120b`; a compact teach turn used ~3.0–3.6k input + ~1.5k output tokens. `TUTOR_PROMPT_PROFILE=auto` therefore selects **compact** on Groq and **full** elsewhere; `TUTOR_MAX_TOKENS` defaults to 4,000 so one compact call fits. Groq returns HTTP 413 (not 429) for the TPM limit — mapped to `rate_limited`. Production uses one key; rotate keys or raise the tier for bursts.
 - **Choose by measurement, not by brand** (§14): board validity, blind-review pass, first-beat median, cost per lesson. The published whiteboard benchmark is only a prior (its top model may differ from ours).
 - One model for teaching + repair; optional “fast first beat” (small model) and “smart repair” (larger model) split if latency demands — same adapter.
 - `reasoning_effort: "low"` for narration rounds; `"medium"` only for probe/plan if needed (cost guard).
@@ -458,25 +494,25 @@ Order: `[system prompt]` → `[TOPIC PACK]` → `[GRAPH FACTS]` → `[BOARD STAT
 
 | Block | Content | Tokens (est.) |
 |---|---|---:|
-| System prompt | teaching method + board protocol + grounding + safety + output format (cached prefix) | ~1,300 |
+| System prompt | **compact** (Groq default): compressed LearnHarness doctrine + exact Board Protocol (~7k chars). **full**: 16 LearnHarness segments (~50k chars) for large-context providers | compact ≈1.7k / full ≈12–14k |
 | Topic pack | title, big idea, why it matters, prereqs (6×~20 w), steps (5–7 × ~45 w), terms, formula, traps, worked example, MCQ sample | ~900–1,400 |
 | Graph facts | only the subgraph needed: prerequisites of goal, current step's prerequisites, linked pitfalls/PYQs (ids + short labels) | ~150–350 |
 | Board state | last ≤40 objects `{id, kind, bbox, text≤80}` | ~150–500 |
 | Learner state | held term names, checks history (last 5), completed steps | ~60–200 |
 | Recent conversation | last 6–8 messages truncated | ~300–700 |
 | Current request | student question / mode instruction | ~30–100 |
-| **Total in** | | **~2.8–4.5k tokens** per call |
+| **Total in** | **measured in P3 pilot:** teach avg 3,477; interrupt avg 3,523; simpler avg 4,162; example avg 3,410 (a row with a repair call sums both calls) | **≈3.0–4.2k tokens** per compact turn; full ≈15–17k |
 
-The server **always enforces the context budget** (e.g. ≤ 6,000 input tokens): drop oldest history first, then trim worked example, never drop the system prompt. `TutorContextSchema` (zod) validates the pack before calling.
+The server enforces the budget **structurally** via per-section character limits in `api/_lib/context.ts` (`LIMITS` per profile), keeping the last 4/6 history entries, 20/40 board objects, 1–3/1–3 PYQs, 5/10 glossary terms and the relevant plan steps. **Compact** (Groq default) keeps prompt + context at ≈12–13k chars (≤ ~3.5k input tokens) so `max_tokens=4000` fits Groq's 8,000 TPM; **full** is ≈57k chars (~14k tokens) and should be used only where context/TPM allow. `TutorTurnRequest` is validated by the shared zod schema; prompt composition is sync-tested against `promptManifest()`; there is no separate `TutorContextSchema` (the typed builder + limits are the guard).
 
 ### 5.6 Output contract, validation, repair
 
 - Model outputs **NDJSON lines** (one beat per line). If a response is a single JSON object with `beats`/`steps` array (models sometimes wrap), accept that too (normalize to beats).
 - For each parsed beat: zod schema → linter → accept; issues returned to model in a repair message ("beat 3: arrow endpoint not on node; op `array` missing `fields`; fix and resend only the corrected beats"). Max 2 repair attempts per round.
-- **Never show an invalid beat**: on second failure, skip it, log, continue with the next valid beat; if no valid beats, fall back to the demo script/static explanation.
+- **Never show an invalid beat (as built):** `teach`/`quiz` hold each step's beats until the step is complete and emit only a valid prefix of complete steps. After 2 repair calls, an invalid beat is dropped; if a step still cannot be completed, emission stops at that step, `done.warnings` says what was dropped, and `remainingSteps` reports the gap. If no step can be completed the stream ends with `error(protocol)` and the UI keeps the scripted lesson. `interrupt/simpler/example` skip an invalid line after repairs (`{"type":"skip","beat":n}`).
 - Parsing: read stream; split on newlines; ignore blank; tolerate leading ```json fences from the model. Buffer partial lines. Guard max bytes per line (e.g. 20 KB).
-- Checks: if the model emits a check with invalid `answer_index`, mark the step unchecked rather than showing a broken check.
-- **Anti-hallucination guards:** a) grounding instruction; b) if a check/pyq numeric answer conflicts with the stored answer key → prefer the stored key & flag; c) model is instructed not to invent PYQ years/keys; d) an optional Phase 5 verification pass (small independent model) over final board-only content for high-stakes steps.
+- Checks: an invalid check (bad `answer_index`, invalid `tolerance`, short text, etc.) makes the beat invalid → repair; it is never shown. A step without a valid check on its last beat is not emitted as a lesson step.
+- **Anti-hallucination guards (as built):** a) grounding instruction + TOPIC PACK / GRAPH FACTS only; c) the model is told not to invent PYQ years/keys; checks are graded from the emitted answer key. **Not yet built:** b) automatic conflict check against stored PYQ answers, and d) an independent verification pass over final board content (still planned for P5/P7; the 20-board P3 pilot is not a blind factual review).
 
 ### 5.7 Request / response examples (full)
 
@@ -907,7 +943,7 @@ Estimates are **focused dev-days** (one agent working; can parallelize P1/P2). T
 | **P0 — Freeze protocol & groundwork** — ✅ **done** | protocol v1 spec + zod schemas (19 ops); error text; LearnHarness prompt library ported; decisions; Graphify graph; skills copied | `protocol.ts`; `board/{text,lint,state}.ts`; `prompts/*`; `.claude/`; `graphify-out/` | protocol/lint/prompt tests pass (64 total at P2) | 0.5–1 d *(done)* |
 | **P1 — Curriculum KG + planner** — ✅ **done** | deterministic graph from lessons; `Need()` closure; vitest | `learning/build_curriculum_graph.py` → `src/data/tutor/curriculum_graph.json`; `features/tutor/graph.ts` | 4,311 nodes / 5,848 edges; closure == brute force on random DAGs | 1–2 d *(done)* |
 | **P2 — Board engine + offline demo** — ✅ **done (offline demo)** | ops/layout/linter/renderer/animation; scripted Recursion demo; `/tutor/:id` shell; state machine without API | `board/BoardStage.tsx`, `TutorRoom.tsx`, `demo_recursion.json` | Recursion demo plays 6 beats / 5 steps / 5 checks; linter + room-render tests pass; reduced-motion; mobile CSS | 3–5 d *(done)* |
-| **P3 — Live tutor API** | `/api/tutor/turn`; prompt; context pack; NDJSON streaming; validation/repair; retries; 5 pilot topics; model eval | `api/tutor/turn.ts`, `api/_lib/*`; update `Lesson.tsx`/`App.tsx`/`vercel.json` | pilot: ≥90% first-try beat schema; first-beat p50 ≤3.5 s; no-key demo OK | 3–5 d |
+| **P3 — Live tutor API** — ✅ **done** | `/api/tutor/turn` + `/api/tutor/health`; compact/full prompt profiles; context pack from graph + lesson packs; NDJSON streaming; validation/repair; budgets; 5 pilot scripts; live Q&A UI; live teach fallback; 20-board pilot eval | `api/tutor/*`, `api/_lib/*`; `src/features/tutor/{client,scripts}.ts`; `scripts/*`; `TUTOR_P3.md`; `vercel.json` | **eval: 19/20 schema-first-try (95%), teach 5/5 complete, first-beat p50 875 ms / p90 1,131 ms; no-key demos OK** | 3–5 d *(done)* |
 | **P4 — Audio & barge-in** | TTS queue/sync/mute; STT (browser + `/api/tutor/stt` Groq Whisper); captions; audio settings | `useSpeech.ts`, `api/tutor/stt.ts`, settings | mic→transcript→answer; TTS cancels on interrupt; muted path; captions/aria-live | 2–3 d |
 | **P5 — Adaptive probe & learner flow** | probe answers gate `Need`; repair loop; summary; persist; knowledge map (optional) | `probeBank.ts`, `persistence.ts`, `KnowledgeMap.tsx` | probe ends at all steps, never blocks; wrong check triggers repair; state restore | 2–4 d |
 | **P6 — Game layer** | 5 challenge contracts + informative/ablated verification; Play tab; reflect via tutor | `games/*`, `game_contracts/*`, eval script | informed wins / ablated loses on all 5; no memorisation; no soft-lock | 5–8 d |
@@ -924,7 +960,7 @@ Estimates are **focused dev-days** (one agent working; can parallelize P1/P2). T
 
 **Rollout order:** P0 → P1 → P2 (offline demo, shareable) → P3 (live on pilot) → P4 (audio) → P5 → P6 → P7. Each phase ends with `npx tsc --noEmit`, `npx vitest run`, `npm run build`, and (after P3) a real Vercel preview check of `/learn`, `/tutor/<id>`, `/api/tutor/*`.
 
-**What is next (after P0–P2, which are done — see §0.2):** P3 live API on the 5 pilots, then P4 audio, P5 probe/repair/persistence, P6 games, P7 scale + blind review.
+**What is next (P0–P3 are done — see §0.2):** **P4 audio & barge-in** (TTS/STT/captions), then P5 probe/repair/persistence/side-chat/widgets, P6 games, P7 scale + blind review.
 
 ---
 
@@ -935,11 +971,11 @@ A phase is **done** only when every gate passes and the evidence is recorded.
 | # | Gate | Threshold / check |
 |---|---|---|
 | G1 | Existing product intact | 1,690 Q labels unchanged; 26/26 pre-existing vitest (64 total at P2); `tsc --noEmit` 0 errors; `npm run build` OK; `/learn`, `/learn/:id` still 200 after SPA rewrite; forecast conservation unchanged |
-| G2 | Protocol validity | json/zod: ≥ **99%** of displayed beats valid after ≤ 2 repairs; **0** invalid beats ever shown; unknown op / invalid path rejected |
+| G2 | Protocol validity | json/zod: ≥ **99%** of displayed beats valid after ≤ 2 repairs; **0** invalid beats ever shown; unknown op / invalid path rejected. **P3 pilot: 20/20 boards complete & valid; 19/20 schema-first-try (95%); invalid beats are rejected/held by construction + tests** |
 | G3 | Linter | 100% of beats pass linter after auto-repair; a planted-bad-op suite (out of bounds, overlap, overflowing text, missing id, dangling arrow) is caught (unit test); issue counters logged |
-| G4 | First-stroke latency | cached script: < 300 ms; live model: **p50 ≤ 3.5 s, p90 ≤ 8 s** from send to first beat rendered (measured over ≥ 30 turns, same machine, one region; report both) |
-| G5 | Lesson cost | ≤ **$0.03 / live lesson** average; hard cap ≤ 8 calls / 20k output tokens per session; cached-script path = $0 |
-| G6 | Blind review quality | **≥ 90%** of ≥ 90 rendered boards pass `factually correct ∧ board matches explanation ∧ layout ≥ 1/2`; Wilson 95% CI reported; factual errors ≤ 5%; interruption must answer the student's question in ≥ 90% |
+| G4 | First-stroke latency | cached script: < 300 ms; live model: **p50 ≤ 3.5 s, p90 ≤ 8 s** from send to first beat rendered (measured over ≥ 30 turns, same machine, one region; report both). **P3 pilot: first beat p50 875 ms / p90 1,131 ms (n=15); first reply p50 573 ms / p90 1,014 ms (n=20). ≥30-turn measurement still open.** |
+| G5 | Lesson cost | ≤ **$0.03 / live lesson** average; hard cap ≤ 8 calls / 20k output tokens per session; cached-script path = $0. **P3 pilot: tokens measured — 72,857 in / 12,017 out over 20 boards (teach avg 3,477 in / 1,508 out); dollar cost pending current price sheet; caps best-effort in memory.** |
+| G6 | Blind review quality | **≥ 90%** of ≥ 90 rendered boards pass `factually correct ∧ board matches explanation ∧ layout ≥ 1/2`; factual errors ≤ 5%; interruption must answer the student's question in ≥ 90%; Wilson 95% CI reported. **P3: not run — only the 20-board automated pilot + my review of the 4 generated scripts + fact spot-check tests; blind review remains P7.** |
 | G7 | Grounding / no-spoiler | on the 10 golden trap questions (open check / PYQ), the interrupt answer never reveals the answer; off-scope answer says “outside @200” |
 | G8 | Audio & barge-in | TTS starts ≤ 500 ms after beat render (when on); mic press within one beat cancels TTS+animation; muted path is silent; captions always visible; mic failure falls back to text |
 | G9 | Mobile & a11y | 375×667 & 390×844 usable (no horizontal scroll; all taps ≥ 44 px); keyboard-only completes a whole lesson; axe critical=0; reduced-motion path has 0 animation; contrast ≥ 4.5:1 |
@@ -1086,6 +1122,8 @@ A phase is **done** only when every gate passes and the evidence is recorded.
 ## Appendix B — prompt skeleton (`api/_lib/prompt.ts`)
 
 > Written as fragments (LearnHarness style: prompts are compressed theory; the full docs hold the reasoning).
+>
+> **P3 implementation note (28 Dec 2026):** the live code lives in `api/_lib/context.ts` + `src/features/tutor/prompts/` (not `api/_lib/prompt.ts`). On large-context providers it composes the full LearnHarness-derived library (`TUTOR_PROMPT_PROFILE=full`); on Groq's 8k-TPM tier it uses `teacher/compact.md`, a compressed version of the same doctrine with the exact protocol. This skeleton is kept as the design record. `simpler`/`example` may also reply chat-only in the implementation (the plan originally allowed that only for interrupt).
 
 **SYSTEM: "GATE whiteboard teacher"**
 
@@ -1152,7 +1190,7 @@ OUTPUT
 | [learning/research/_repos/learnharness](<E:\GATE PRIDICTION\learning\research\_repos\learnharness>) | cloned LearnHarness (24 MB) — docs/prompts/graph design |
 | [learning/research/_repos/Game-Anything](<E:\GATE PRIDICTION\learning\research\_repos\Game-Anything>) | cloned Game-Anything (459 MB) — knowledge contract, skills, games |
 | [learning/research/_repos/anthropic-skills](<E:\GATE PRIDICTION\learning\research\_repos\anthropic-skills>) | anthropics/skills (no knowledge-graph skill present) |
-| [focus-flow/graphify-out/graph.json](<E:\GATE PRIDICTION\focus-flow\graphify-out\graph.json>) | Graphify code graph: 829 nodes / 2,047 edges / 57 communities (at `fed0e7c6`) |
+| [focus-flow/graphify-out/graph.json](<E:\GATE PRIDICTION\focus-flow\graphify-out\graph.json>) | Graphify code graph: refreshed after P3 to **1,246 nodes / 2,966 edges / 78 communities** (was 1,006 / 2,381 / 65 after P0–P2; 829 / 2,047 / 57 at `fed0e7c6`) |
 | [focus-flow/graphify-out/GRAPH_REPORT.md](<E:\GATE PRIDICTION\focus-flow\graphify-out\GRAPH_REPORT.md>) | report (community labels are placeholders — no LLM backend) |
 | `.claude/skills/graphify/`, `.claude/CLAUDE.md`, `.claude/settings.json` | Graphify project skill + instructions |
 | `.claude/skills/` (16 folders) | copy of `~/.claude/skills` (design, design-system, ui-styling, ui-ux-pro-max, slides, brand, …) for the UI phase |
@@ -1177,13 +1215,32 @@ OUTPUT
 | `focus-flow/src/test/tutor*.test.*` | 38 new tests (protocol 9, lint 10, graph 7, room 4, prompts 8) |
 | `focus-flow/src/App.tsx`, `src/pages/Lesson.tsx`, `src/components/layout/MainLayout.tsx`, `src/index.css`, `.gitignore` | route, "Teach me on the board" button, title, animations, cache ignore |
 
+**Added by P3 (28 Dec 2026) — all committed**
+
+| Path | What |
+|---|---|
+| `learning/build_tutor_packs.py` → `focus-flow/src/data/tutor/lesson_packs.json` + `pilot_topics.json` | compact context packs for all 200 topics (0.81 MB); 5 pilot ids |
+| `focus-flow/api/tutor/{turn,health}.ts`, `api/_lib/{model,guard,parse,context,turn,http}.ts` | Vercel functions + provider adapter, guard, NDJSON parser, context builder, orchestrator, HTTP handler |
+| `focus-flow/vite-plugin-tutor-api.ts`, `tsconfig.api.json`, updated `vite.config.ts`, `vercel.json` | same handlers in `npm run dev`; API typecheck; rewrite excludes `/api`, `/assets`; functions maxDuration 60 |
+| `focus-flow/src/features/tutor/{client,scripts}.ts` + refactored `src/pages/TutorRoom.tsx` | streaming client, script loader (4 lazy + bundled Recursion), live Q&A, live teach fallback |
+| `focus-flow/src/data/tutor/scripts/<topicId>.json` (4 files) | generated Pipeline, Cache, Probability, DFS scripts |
+| `focus-flow/scripts/{embed_tutor_prompts.mjs,generate_board_scripts.ts,eval_pilot.ts}` | prompt embedding (`npm run tutor:embed`), script generation, 20-board eval |
+| `focus-flow/src/features/tutor/prompts/teacher/compact.md`, `generated.ts`, updated `index.ts` / `NOTICE.md` | compact Groq profile, server-safe embedded prompts, composition, attribution |
+| `focus-flow/src/test/tutor{Api*,Client,Scripts,RoomLive}*` etc. | 72 new P3 tests (total 136) |
+| `eval/pilot_20_results.jsonl`, `eval/pilot_20_results_run1.jsonl`, `eval/p3_pilot_report*.md` | raw pilot metrics (run 1 pre-fix, run 2 pass) + reports |
+| `focus-flow/TUTOR_P3.md` | setup, env vars, API contract, prompt/eval workflow, known limits |
+
 **Useful commands**
 ```powershell
 cd focus-flow
 npm run dev                        # /tutor/mt_8b2f24b360eca51c
-npx tsc --noEmit; npx vitest run; npm run build
+npm run typecheck; npx vitest run; npm run build
+npm run tutor:embed                # after editing prompts/**/*.md
+npm run tutor:generate             # regenerate pilot scripts (uses .env / parent .env)
+npm run tutor:eval                 # 20-board pilot eval -> ../eval/p3_pilot_report.md
 cd ..
 python -X utf8 learning/build_curriculum_graph.py   # rebuild Graph A + site copy
+python -X utf8 learning/build_tutor_packs.py        # rebuild lesson_packs.json
 ```
 
 **Local commands used / useful**
@@ -1225,4 +1282,3 @@ npm run build
 - The latency/cost numbers from the benchmark are from their machine, their providers, Nov–Dec 2026 list prices; our numbers must be measured.
 - `q` (raw beat validity) and `p` (student failure rate per step) are unknown until the pilot; the formulas in §8 show what to measure.
 - This document is a plan; saying “done” for any phase requires the gates in §13 with recorded evidence.
-
