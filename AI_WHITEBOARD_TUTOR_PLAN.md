@@ -1,6 +1,6 @@
 # AI Whiteboard Tutor — Final Plan (v1)
 
-**Date:** 27 December 2026 · **Status:** PLAN ONLY — no application code changed.
+**Date:** 27 December 2026 · **Status:** PLAN v1 with **P0–P2 implemented** (same day); P3–P7 remain planned. What is actually in the repo — files, counts, tests, copied prompts, deviations — is recorded in **§0.2 Implementation status**.
 **Builds on:** `LEARN_PLATFORM.md` (the 200 lessons, v4 forecast, 20 labs) and `FIRST_PLAN.md` (taxonomy + forecaster).
 **Decision:** add a **two-way AI teacher room** to every @200 lesson: the student talks or types, the AI **draws on a live whiteboard, labels it, writes short text and speaks it aloud**, checks that each idea landed, and lets the student interrupt at any moment. It is grounded in our 200 lessons / 1,288 PYQs / knowledge graph, and borrows the best ideas from **LearnHarness**, **Game-Anything**, **Graphify**, and two open-source AI-whiteboard tutors.
 
@@ -46,13 +46,91 @@ A new route **`/tutor/:topicId`** (opened from every lesson with **“Teach me o
 
 | Source | Biggest idea we take | Details we also use | License |
 |---|---|---|---|
-| **LearnHarness** | Teaching = **one motivated reasoning step at a time, each verified by a check**, inside a persistent **proposition/chain knowledge graph** | two knowledge states (current vs goal); minimal dependency tree; “unconditional truths first”; “how could I have discovered this?”; side-question companion; visual/demo built & verified by a render-and-inspect loop; **no mastery ratings stored** | **AGPL-3.0** → **ideas only, no code copied** |
+| **LearnHarness** | Teaching = **one motivated reasoning step at a time, each verified by a check**, inside a persistent **proposition/chain knowledge graph** | two knowledge states (current vs goal); minimal dependency tree; “unconditional truths first”; “how could I have discovered this?”; side-question companion; visual/demo built & verified by a render-and-inspect loop; **no mastery ratings stored** | **AGPL-3.0** → prompt fragments + methodology doc copied/adapted with attribution in P0–P2; no app code copied (see §0.2 + `prompts/NOTICE.md`) |
 | **Game-Anything** | **Knowledge→mechanic contract**: every rule maps to a game rule; every misconception becomes a losing state; test with an *informed* vs *ablated* player | `statement / boundary / misconception / dependsOn / mechanic / verification`; Play → Reflect → Improve; audio design rules (unlock on gesture, one context, mute, never sound-only info); verification before delivery | **MIT** (code reuse allowed with notice; we still only borrow concepts) |
 | **Graphify** (the “Claude graph skill”) | A code knowledge graph built locally with **0 LLM credits** | ran it: 829 nodes, 2,047 edges, 57 communities across 115 code files; `explain / path / query`; project-scoped skill installed + `.claude/CLAUDE.md` | **Apache-2.0** |
 | **whiteboard-ai-tutor** | **JSON board protocol**: model emits text+drawing ops; browser animates; interruption sends board state | 1600×900, 6 ops, unique ids, erase-by-id; linter; measured 288 runs / 6 models, 64 blind-reviewed boards, 20 failures, 12 drawing-related; first-step 2.2–11.7 s; $0.001–$0.031 per lesson | **MIT** |
 | **llm-whiteboard-tutor** | **Tool calls are the rendering protocol** over SSE; `wait`/`say` give pacing; 4–6 model rounds per lesson | 9 simple ops, reference worked lesson, coordinate system, key-less replay mode | **MIT** |
 
 > **Evidence honesty:** none of these projects proves *learning gains*. LearnHarness's theory document says explicitly it is “owner theory… not evidence of measured learning outcomes”; the whiteboard benchmark is small (64 boards, AI reviewer); Game-Anything's claims are product claims. We use them as strong design priors and build our own measurable gates (see §14). Our earlier learning-science brief (`learning/research/01_learning_science.md`) carries the peer-reviewed basis for retrieval, spacing, worked examples and feedback.
+
+---
+
+## 0.2 Implementation status — P0–P2 delivered (27 Dec 2026)
+
+**Short version:** P0, P1 and P2 are implemented, tested and built. **P3–P7 are not started.** Everything below §0.2 remains the target design; this section records what exists now, what was copied from LearnHarness, and the gaps honestly.
+
+### Delivered
+
+| Phase | Shipped | Evidence |
+|---|---|---|
+| **P0 — protocol** | `src/features/tutor/protocol.ts`: Board Protocol v1 as a zod discriminated union of **19 ops** — 9 raw/control (`write`, `line`, `rect`, `ellipse`, `path`, `highlight`, `erase`, `clear`, `focus`) + 10 semantic (`formula`, `array`, `stack`, `tree`, `flow`, `code`, `table`, `numberLine`, `graph`, `widget`); Beat (`v`, `beat`, `step`, `say` ≤ 300, `ops` ≤ 14, `check`) and Check (MCQ: exactly 4 options; NAT: answer ± tolerance) schemas; `validateBeat` / `validateCheck` / `validateLessonBeats` (contiguous steps, **exactly one check per step**, check on the step's last beat, globally unique op ids, ≤ 24 beats); `isCheckCorrect`. `board/text.ts` deterministic glyph metric; `board/lint.ts` auto-repair; `board/state.ts` pure `applyBeat` + per-beat snapshots + board summary. | `tutorProtocol.test.ts` (9), `tutorLint.test.ts` (10) |
+| **P0/P3 — prompt library** | `src/features/tutor/prompts/`: **16 teacher segments + 5 side-chat segments** ported from LearnHarness (`b7b325f`), `NOTICE.md`, full `LICENSE-AGPL-3.0.txt`. **Six files verbatim** (05-method, 10-voice, 15-accuracy, 35-side-conversations, side-chat/90-style, docs/teaching-methodology → `METHODOLOGY.md`); the rest adapted to beats/checks/board/curriculum graph. `prompts/index.ts` mirrors LearnHarness composition — base → `teacher/*` sorted → `shared/*` sorted; side-chat: base → voice → accuracy → formatting → style; trimmed, empty segments dropped, joined `\n\n---\n\n`; override map + manifest. **Not yet used by a live model call** (P3). | `tutorPrompts.test.ts` (8) |
+| **P1 — curriculum graph + planner** | `learning/build_curriculum_graph.py` (deterministic, no LLM) reads `learning/out/lessons_full.json` + `Q.json` → `learning/out/curriculum_graph.json` (1.77 MB) + `.stats.json` + site copy `src/data/tutor/curriculum_graph.json`. **4,311 nodes / 5,848 edges**: micro_topic 200, step 1,056, term 1,086, pitfall 464, pyq 1,288, skill_group 137, topic 68, subject 12; contains 405, has_step 1,056, next 856, requires 985, defines 794, has_pitfall 464, tested_by 1,288. `src/features/tutor/graph.ts`: typed reader, `getTopicSteps`, `getPrereqTermIds`, `getPitfalls`, `getPyqNodes`, `computeNeed`, `orderNeed`, `planForTopic(topicId, held)`, `buildTopicParents`, `describeTopic`, `termIdsFromLabels`. | `tutorGraph.test.ts` (7): counts, ids/endpoints/orphans, Recursion = 5 prereq terms + 5 steps + 21 PYQs, pruning, **Need closure == brute-force enumeration on random DAGs**, 200 ranks 1..200 |
+| **P2 — board engine + offline demo** | `board/BoardStage.tsx`: deterministic SVG renderer for all ops (KaTeX formulas; semantic layouts for array/stack/tree/flow/code/table/numberLine/graph; `widget` = placeholder labelled "wired in next phase"); arrow markers, dot-grid paper, `aria-label`, reduced-motion handling. `src/data/tutor/demo_recursion.json`: hand-verified script, **6 beats / 5 reasoning steps / 5 checks**, topic `mt_8b2f24b360eca51c`, GATE 2011 `foo(345,10) = 12` trace, **zero lint issues**. `pages/TutorRoom.tsx`: board + transcript, **check gating** (Next locked until correct or "I understand the explanation — continue"), wrong-answer explanation + retry, finish card linking to `/practice` + `/learn/:id`, fallback for topics without a demo. Route **`/tutor/:topicId`** lazy-loaded; **"Teach me on the board"** button on every lesson; MainLayout title; entry/highlight CSS with `prefers-reduced-motion`. | `tutorRoom.test.tsx` (4); `npm run build` OK |
+
+### Verification (run 27 Dec 2026, from `focus-flow/`)
+
+```text
+npx tsc --noEmit      → 0 errors
+npx vitest run        → 8 test files, 64 tests passed (26 pre-existing + 38 new)
+npm run build         → built in 9.80s
+```
+
+```text
+dist/assets/index-*.js        5,800.53 kB │ gzip 1,368.62 kB   (pre-tutor: 5,800.15 / 1,368.45 → +0.38 kB raw, +0.17 kB gz)
+dist/assets/TutorRoom-*.js      366.90 kB │ gzip   105.24 kB   (lazy; includes KaTeX + demo)
+dist/assets/Lesson-*.js       1,068.47 kB │ gzip   311.15 kB
+dist/assets/TutorRoom-*.css      29.17 kB │ gzip     8.03 kB
+```
+
+New tests: `tutorProtocol` 9, `tutorLint` 10, `tutorGraph` 7, `tutorRoom` 4, `tutorPrompts` 8 = **38**. The Graphify code graph was refreshed after the implementation: **1,006 nodes / 2,381 edges / 65 communities** (was 829 / 2,047 / 57 at `fed0e7c6`), committed in `focus-flow/graphify-out/` (cache ignored).
+
+### How to open it
+
+```powershell
+cd focus-flow
+npm run dev
+# → http://localhost:5173/tutor/mt_8b2f24b360eca51c
+# or: Learn @200 → Recursion (rank #1) → "Teach me on the board"
+```
+
+The Recursion demo is fully offline (no API key, no network). Every other topic currently shows the "AI Whiteboard Tutor — doesn't have a whiteboard demo yet" fallback with a link to the Recursion demo.
+
+### What was reused/copied — explicitly
+
+| Source | What landed in the repo | Licence handling |
+|---|---|---|
+| **LearnHarness** (`amosblomqvist/learnharness`, commit `b7b325f`, 27 Dec 2026) | **Verbatim**: `teacher/05-method.md`, `shared/10-voice.md`, `shared/15-accuracy.md`, `shared/35-side-conversations.md`, `side-chat/90-style.md`, `docs/teaching-methodology.md` → `prompts/METHODOLOGY.md`. **Adapted** (tool names → beats/checks/board/graph, new board section): base system prompt, planning, teaching, predictions/check cycle, question principles, demos/figures, mental model, learning evidence, question tools, confidence, formatting, side-chat base; plus a new `teacher/15-board.md` (Board Protocol v1). Composition order, override semantics and side-chat segment order copied from `src/agent/prompt-segments.ts` + `src/agent/side-chat.ts`. | AGPL-3.0: `prompts/NOTICE.md` + `prompts/LICENSE-AGPL-3.0.txt`; each ported file has a header naming its upstream path and commit. |
+| **whiteboard-ai-tutor** (MIT) | Protocol constants/layout discipline: 1600×900, unique ids, erase-by-id, ≤ ops per beat, deterministic linter, narration must match drawing. | Concepts only; no code copied. |
+| **Game-Anything** (MIT), **llm-whiteboard-tutor** (MIT), **Graphify** (Apache-2.0) | Concept/contract ideas (widget/lab, SSE pacing, code-graph workflow); Graphify CLI run on `focus-flow`. | No Game-Anything or llm-whiteboard-tutor code copied. |
+
+No LearnHarness application code was copied (only prompt text + the methodology doc, both AGPL-3.0 and marked). **Licence obligation:** the `prompts/` directory is an AGPL-3.0 derivative; if the site must stay non-AGPL, those fragments must be rewritten in our own words before distribution — until then keep the notice + licence and make the corresponding source available.
+
+### Deviations and honest gaps
+
+1. **Op count**: the plan sketched "9 core + 16 semantic"; the implementation freezes **9 raw/control + 10 semantic = 19 ops**. `plot` is covered by `graph` + `numberLine`; `widget` renders a labelled placeholder until P5 wires the labs.
+2. **Linter scope**: it clamps boxes/endpoints/semantic anchors, clamps fonts, wraps/truncates `write` text, drops zero-length lines and renames duplicate ids. It does **not** yet run a global overlap detector or a semantic-edge referential check (dangling `from`/`to` in tree/flow/graph); those are handled by prompt layout discipline now, and should be added before the blind-review gate (G3/G6).
+3. **Only Recursion has a scripted demo.** Other topics fall back; no pre-generation batch yet (P3/P7).
+4. **No live API, no chat/side chat, no voice/STT/TTS, no probe/persistence, no interactive widgets yet** — P3–P6. The prompt library is ready for P3 but unused at runtime.
+5. **Not ported from LearnHarness** (no matching surface yet): `prober/`, `practice/`, `shared/18-saved-session-evidence.md`, `shared/30-learner-files.md`, `teacher/40-jobs.md`, `teacher/55-images.md`.
+6. **Decisions in §16 are still unanswered**; P0–P2 did not depend on them. The recommended defaults remain the working assumptions for P3–P4.
+7. **Build warnings**: Vite's pre-existing >500 kB chunk warning and an outdated-browserslist-data notice remain; neither was introduced by the tutor.
+
+### Gates at P0–P2
+
+| Gate | Status | Evidence |
+|---|---|---|
+| G1 existing product intact | ✅ for P0–P2 scope | 26/26 pre-existing tests still pass; 64 total; tsc 0; build OK; `Q.json` untouched; `/learn` routes untouched |
+| G2 protocol validity | ✅ unit-level | unknown ops, wrong types, bad colours, >14 ops, bad answer index, non-contiguous steps, missing/duplicate/misplaced checks, duplicate ids all rejected; demo 6/6 beats valid. Live-model ≥99% is a P3 measurement |
+| G3 linter | ◐ partial | planted bad-ops tests pass (bounds, font, wrap, truncate, zero-length, duplicate-id); demo 0 issues; **overlap + semantic-edge checks outstanding** |
+| G11 data & graph | ✅ | exact counts; unique ids; every edge endpoint exists; no orphan micro-topics; Need closure == brute force on random DAGs |
+| G13 performance budget | ✅ | eager entry +0.17 kB gz; `/tutor` lazy chunk; demo JSON tiny |
+| G4–G10, G12 | ⬜ | P3–P7 (live latency/cost, blind review, audio, a11y, resilience, games) |
+
+### Next session (P3)
+
+`/api/tutor/turn` as a Vercel function: compose the prompt with `composeTeacherPrompt()` (+ context pack: `planForTopic(topicId, held)`, 1–3 steps, pitfalls, linked PYQs, board summary, transcript), call the provider (Groq default), stream **NDJSON beats**, validate with `validateBeat`/`validateLessonBeats`, linter + up to 2 repairs, `skip` on repeated failure, no-key demo path unchanged. Generate scripted lessons for the 5 pilots (#1 Recursion, #3 Pipeline, #4 Cache, #20 Conditional Probability, #24 DFS) with the same prompt. Then P4 audio.
 
 ---
 
@@ -809,7 +887,7 @@ Borrowed from Game-Anything `design/knowledge.json` + `requirements.json` + `env
 - **Data:** the request contains only the topic's public lesson content, the student's message/board summary and a short history. No names/emails; no audio kept; board state in `localStorage` (the student can **Clear all tutor data** in settings). No server database in v1.
 - **Rate limit:** token bucket per IP/session (e.g. capacity 12, refill 6/min → burst 12, sustained 6/min); a per-session hard budget (calls ≤ 8, output tokens ≤ 20k); all counters server-side; HTTP 429 with `Retry-After`.
 - **Content moderation:** student inputs are GATE-study text; no need for a separate moderation call; prompt instructs to refuse abuse/off-topic in one line.
-- **Licences:** LearnHarness AGPL-3.0 → no code copied (ideas only; docs quoted in this plan with attribution). Game-Anything MIT / whiteboard-ai-tutor MIT / Graphify Apache-2.0 → permitted; we still independently implement. Any copied snippet gets a NOTICE line. (Our repo already has a licence; check before adding third-party code.)
+- **Licences:** LearnHarness AGPL-3.0 → **prompt fragments + the methodology doc are copied/adapted with attribution** (`focus-flow/src/features/tutor/prompts/NOTICE.md` + `LICENSE-AGPL-3.0.txt`); no LearnHarness application code copied. Game-Anything MIT / whiteboard-ai-tutor MIT / Graphify Apache-2.0 → permitted; we still independently implement. Any copied snippet gets a NOTICE line. (Our repo already has a licence; check before adding third-party code.) **Open obligation:** the prompts directory is an AGPL-3.0 derivative — if the site must stay non-AGPL, rewrite those fragments in our own words before distribution.
 
 ### 11.3 Limits & cost controls (server)
 
@@ -826,9 +904,9 @@ Estimates are **focused dev-days** (one agent working; can parallelize P1/P2). T
 
 | Phase | Scope | Key files | Exit gate | Est. |
 |---|---|---|---|---:|
-| **P0 — Freeze protocol & groundwork** *(done partly today)* | protocol v1 spec + zod schemas; decisions; Graphify graph; skills copied | `protocol.ts`; `.claude/`; `graphify-out/` | this plan approved; protocol tests pass | 0.5–1 d |
-| **P1 — Curriculum KG + planner** | deterministic graph from lessons; `Need()` closure; vitest | `learning/build_curriculum_graph.py` → `src/data/tutor/curriculum_graph.json`; `features/tutor/graph.ts` | counts match; closure == brute force on random DAGs | 1–2 d |
-| **P2 — Board engine + offline demo** | ops/layout/linter/renderer/animation; scripted Recursion demo; `/tutor/:id` shell; state machine without API | `board/*`, `TutorRoom.tsx`, `demo_recursion.json` | demo plays 5 steps on desktop+mobile; linter catches test bad ops; a11y/reduced-motion | 3–5 d |
+| **P0 — Freeze protocol & groundwork** — ✅ **done** | protocol v1 spec + zod schemas (19 ops); error text; LearnHarness prompt library ported; decisions; Graphify graph; skills copied | `protocol.ts`; `board/{text,lint,state}.ts`; `prompts/*`; `.claude/`; `graphify-out/` | protocol/lint/prompt tests pass (64 total at P2) | 0.5–1 d *(done)* |
+| **P1 — Curriculum KG + planner** — ✅ **done** | deterministic graph from lessons; `Need()` closure; vitest | `learning/build_curriculum_graph.py` → `src/data/tutor/curriculum_graph.json`; `features/tutor/graph.ts` | 4,311 nodes / 5,848 edges; closure == brute force on random DAGs | 1–2 d *(done)* |
+| **P2 — Board engine + offline demo** — ✅ **done (offline demo)** | ops/layout/linter/renderer/animation; scripted Recursion demo; `/tutor/:id` shell; state machine without API | `board/BoardStage.tsx`, `TutorRoom.tsx`, `demo_recursion.json` | Recursion demo plays 6 beats / 5 steps / 5 checks; linter + room-render tests pass; reduced-motion; mobile CSS | 3–5 d *(done)* |
 | **P3 — Live tutor API** | `/api/tutor/turn`; prompt; context pack; NDJSON streaming; validation/repair; retries; 5 pilot topics; model eval | `api/tutor/turn.ts`, `api/_lib/*`; update `Lesson.tsx`/`App.tsx`/`vercel.json` | pilot: ≥90% first-try beat schema; first-beat p50 ≤3.5 s; no-key demo OK | 3–5 d |
 | **P4 — Audio & barge-in** | TTS queue/sync/mute; STT (browser + `/api/tutor/stt` Groq Whisper); captions; audio settings | `useSpeech.ts`, `api/tutor/stt.ts`, settings | mic→transcript→answer; TTS cancels on interrupt; muted path; captions/aria-live | 2–3 d |
 | **P5 — Adaptive probe & learner flow** | probe answers gate `Need`; repair loop; summary; persist; knowledge map (optional) | `probeBank.ts`, `persistence.ts`, `KnowledgeMap.tsx` | probe ends at all steps, never blocks; wrong check triggers repair; state restore | 2–4 d |
@@ -846,7 +924,7 @@ Estimates are **focused dev-days** (one agent working; can parallelize P1/P2). T
 
 **Rollout order:** P0 → P1 → P2 (offline demo, shareable) → P3 (live on pilot) → P4 (audio) → P5 → P6 → P7. Each phase ends with `npx tsc --noEmit`, `npx vitest run`, `npm run build`, and (after P3) a real Vercel preview check of `/learn`, `/tutor/<id>`, `/api/tutor/*`.
 
-**What I would do first (next working session):** P0+P1+P2 with the Recursion demo — that gives a clickable, zero-key whiteboard lesson on the site; then P3 live API.
+**What is next (after P0–P2, which are done — see §0.2):** P3 live API on the 5 pilots, then P4 audio, P5 probe/repair/persistence, P6 games, P7 scale + blind review.
 
 ---
 
@@ -856,7 +934,7 @@ A phase is **done** only when every gate passes and the evidence is recorded.
 
 | # | Gate | Threshold / check |
 |---|---|---|
-| G1 | Existing product intact | 1,690 Q labels unchanged; 26/26 existing vitest; `tsc --noEmit` 0 errors; `npm run build` OK; `/learn`, `/learn/:id` still 200 after SPA rewrite; forecast conservation unchanged |
+| G1 | Existing product intact | 1,690 Q labels unchanged; 26/26 pre-existing vitest (64 total at P2); `tsc --noEmit` 0 errors; `npm run build` OK; `/learn`, `/learn/:id` still 200 after SPA rewrite; forecast conservation unchanged |
 | G2 | Protocol validity | json/zod: ≥ **99%** of displayed beats valid after ≤ 2 repairs; **0** invalid beats ever shown; unknown op / invalid path rejected |
 | G3 | Linter | 100% of beats pass linter after auto-repair; a planted-bad-op suite (out of bounds, overlap, overflowing text, missing id, dangling arrow) is caught (unit test); issue counters logged |
 | G4 | First-stroke latency | cached script: < 300 ms; live model: **p50 ≤ 3.5 s, p90 ≤ 8 s** from send to first beat rendered (measured over ≥ 30 turns, same machine, one region; report both) |
@@ -920,7 +998,7 @@ A phase is **done** only when every gate passes and the evidence is recorded.
 | Too many checks annoy the learner | Medium / Medium | checks only after reasoning steps (4–8), a `Skip checks` setting; look at UX in pilot |
 | Feature ballooning into a second app | Medium / High | strict scope of this doc; lazy route; phases with gates; no extra dependencies unless justified |
 | Student gets passive / just watches | Medium / Medium | checks + `predict` step optional; “try it before reveal”; end with a PYQ |
-| Licences / copying | Low / Medium | ideas only from AGPL LearnHarness; attribution for MIT/Apache references; no code copied from LearnHarness |
+| Licences / copying | Low / Medium | AGPL prompts/methodology copied with notice + licence; no LearnHarness app code; rewrite prompts if a non-AGPL site is required; attribution for MIT/Apache references |
 | Regression of existing site | Low / High | G1: old tests + build + preview routes; no changes to existing data; new route lazy |
 | Graph becomes stale / wrong | Medium / Low | deterministic rebuild + hash; tests assert counts; `INFERRED` edges excluded from planner |
 | Prompt injection / harmful output | Low / Medium | model has no tools; ops whitelist; text-only; system prompt; rate limit |
@@ -946,7 +1024,7 @@ A phase is **done** only when every gate passes and the evidence is recorded.
 6. **Game layer depth** → **5 challenges after the tutor works**; not 200.
 7. **Auto-start audio?** → **No**: sound begins after the one “Start lesson” tap; a no-sound option sits next to it.
 
-If you approve, the next step is to start **P0/P1/P2** (protocol + curriculum graph + Recursion offline demo). I can begin with the plan frozen as written.
+**Status:** P0–P2 are now implemented (protocol + curriculum graph/planner + Recursion offline demo, plus the LearnHarness prompt library) — see **§0.2**. The answers above are still open for **P3–P5**; the recommended defaults are the working assumptions until you change them.
 
 ---
 
@@ -1082,6 +1160,32 @@ OUTPUT
 | `learning/out/lessons_full.json`, `learning/out/lessons_manifest.json` | the 200 lessons the tutor is grounded in |
 | `Q.json`, `elite_predictions_2027.json`, `gate2027_forecast_v4.json` | question bank + forecast |
 
+**Added by P0–P2 (27 Dec 2026) — all committed**
+
+| Path | What |
+|---|---|
+| `learning/build_curriculum_graph.py` | deterministic builder for Graph A (no LLM); reads lessons + Q.json; asserts counts |
+| `learning/out/curriculum_graph.json` (+ `.stats.json`) | 4,311 nodes / 5,848 edges / 1.77 MB |
+| `focus-flow/src/data/tutor/curriculum_graph.json` | site copy of Graph A (same bytes) |
+| `focus-flow/src/data/tutor/demo_recursion.json` | scripted Recursion demo: 6 beats / 5 steps / 5 checks |
+| `focus-flow/src/features/tutor/protocol.ts` | Board Protocol v1: 19 ops, Beat/Check zod schemas, validators, grading |
+| `focus-flow/src/features/tutor/board/{text,lint,state}.ts` | deterministic text metrics, linter/auto-repair, board state reducer |
+| `focus-flow/src/features/tutor/board/BoardStage.tsx` | deterministic SVG renderer (KaTeX + semantic layouts) |
+| `focus-flow/src/features/tutor/graph.ts` | Graph A reader + `Need` planner |
+| `focus-flow/src/features/tutor/prompts/` | LearnHarness-ported prompt library (16 teacher + 5 side-chat segments), `NOTICE.md`, `LICENSE-AGPL-3.0.txt`, `METHODOLOGY.md`, `index.ts` composer |
+| `focus-flow/src/pages/TutorRoom.tsx` | `/tutor/:topicId` page (demo, gating, transcript, fallback) |
+| `focus-flow/src/test/tutor*.test.*` | 38 new tests (protocol 9, lint 10, graph 7, room 4, prompts 8) |
+| `focus-flow/src/App.tsx`, `src/pages/Lesson.tsx`, `src/components/layout/MainLayout.tsx`, `src/index.css`, `.gitignore` | route, "Teach me on the board" button, title, animations, cache ignore |
+
+**Useful commands**
+```powershell
+cd focus-flow
+npm run dev                        # /tutor/mt_8b2f24b360eca51c
+npx tsc --noEmit; npx vitest run; npm run build
+cd ..
+python -X utf8 learning/build_curriculum_graph.py   # rebuild Graph A + site copy
+```
+
 **Local commands used / useful**
 ```powershell
 # Graphify (installed to %APPDATA%\Python\Python314\Scripts; add to PATH or call full path)
@@ -1103,7 +1207,7 @@ npm run build
 ## Appendix D — sources, licences, and honesty notes
 
 **Requested repos**
-- LearnHarness — https://github.com/amosblomqvist/learnharness — **AGPL-3.0** — docs `teaching-methodology.md`, `architecture.md`, `prompts/teacher/*`, `side-chat`, `plugins/drawing-pad/README.md`, `src/agent/tools/{graph,plan,probe,practice}.ts`, `src/agent/subagents/{visual-maker,demo-builder}.ts`. **Ideas only; no code copied.**
+- LearnHarness — https://github.com/amosblomqvist/learnharness — **AGPL-3.0** — docs `teaching-methodology.md`, `architecture.md`, `prompts/teacher/*`, `side-chat`, `plugins/drawing-pad/README.md`, `src/agent/tools/{graph,plan,probe,practice}.ts`, `src/agent/subagents/{visual-maker,demo-builder}.ts`. **P0–P2: prompt fragments + `teaching-methodology.md` copied/adapted into `focus-flow/src/features/tutor/prompts/` with attribution; no application code copied.** See `prompts/NOTICE.md`.
 - Game-Anything — https://github.com/HKUDS/Game-Anything — **MIT** — README, `modes/`, `integrations/skills/ga-*`, `harness/README.md`, `games/sorter/design/knowledge.json`, `games/sorter/env-card.md`. Concepts + contract format borrowed; no code copied.
 
 **Additional references fetched** (in `learning/research/_refs/`)
@@ -1121,8 +1225,4 @@ npm run build
 - The latency/cost numbers from the benchmark are from their machine, their providers, Nov–Dec 2026 list prices; our numbers must be measured.
 - `q` (raw beat validity) and `p` (student failure rate per step) are unknown until the pilot; the formulas in §8 show what to measure.
 - This document is a plan; saying “done” for any phase requires the gates in §13 with recorded evidence.
-
-
-
-
 

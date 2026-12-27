@@ -1,0 +1,24 @@
+{
+ "nodes": 4311,
+ "edges": 5848,
+ "by_type": {
+  "micro_topic": 200,
+  "pitfall": 464,
+  "pyq": 1288,
+  "skill_group": 137,
+  "step": 1056,
+  "subject": 12,
+  "term": 1086,
+  "topic": 68
+ },
+ "by_relation": {
+  "contains": 405,
+  "defines": 794,
+  "has_pitfall": 464,
+  "has_step": 1056,
+  "next": 856,
+  "requires": 985,
+  "tested_by": 1288
+ },
+ "generated_at": "2026-12-27T17:57:16.847573+00:00"
+}
